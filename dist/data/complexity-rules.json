@@ -1,0 +1,34 @@
+{
+  "version": "support-complexity-1",
+  "aliases": {
+    "basic": [
+      "basic",
+      "basic qa",
+      "basic q&a",
+      "基础问答",
+      "简单问答"
+    ],
+    "reasoning": [
+      "reasoning",
+      "multi-condition reasoning",
+      "multi_condition",
+      "multi-condition",
+      "多条件推理",
+      "多条件"
+    ],
+    "correction": [
+      "correction",
+      "exception",
+      "exception handling",
+      "exception correction",
+      "异常纠偏",
+      "异常处理"
+    ]
+  },
+  "exception": "\\b(?:wrong(?:ly)?|incorrect(?:ly)?|mistak(?:e|en)|contradict(?:s|ory)?|disputed?|duplicate charge|charged twice|failed|locked out|compromised|unauthori[sz]ed|lost parcel|compensation|escalat(?:e|ed|ion))\\b|异常|纠偏|纠正|弄错|错误|误扣|重复扣|丢件|遗失|拒赔|赔付|盗用|未授权|冲突|申诉|账号被锁|\\b(?:out of service|stuck waiting|cold-chain delay|was cancell?ed|offline|obsolete owner|reconcile|lost (?:their |my |the )?(?:hardware key|access)|incorrect ownership|restore tenant access)\\b",
+  "conditional": "\\b(?:if|unless|provided that|as long as|only when)\\b|如果|若|前提|除非|只要|\\b(?:without|while keeping|while preserving|subject to|two tenants claiming)\\b|在不|尽量保留",
+  "alternative": "\\b(?:otherwise|either|instead|but|while|except|both|neither)\\b|否则|但是|但|同时|两者|分别",
+  "sequence": "\\b(?:before|after|then|first|once|until)\\b|先|再|之前|之后|随后",
+  "combination": "\\band\\b|以及|而且|并且|且",
+  "dialogue": "(?:^|\\n)\\s*(?:user|用户|customer|客户)\\s*[:：]"
+}

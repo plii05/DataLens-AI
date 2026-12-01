@@ -1,0 +1,542 @@
+{
+  "task": {
+    "name": "英文客服数据采购",
+    "mode": "selection",
+    "language": "en",
+    "minRows": 5,
+    "maxOverlap": 0,
+    "maxPiiRows": 0,
+    "full": true,
+    "license": true,
+    "benchmarks": [
+      "What should a buyer do when a parcel scan shows a depot transfer after a delivery exception?",
+      "How should a refund be handled when a gift balance and a bank card funded the same purchase?",
+      "How can a customer verify a new email address after their previous mailbox was closed?"
+    ],
+    "goals": {
+      "shipping": 14,
+      "refund": 5,
+      "billing": 4,
+      "account": 8
+    },
+    "weights": {
+      "shipping": 3,
+      "refund": 1,
+      "billing": 1,
+      "account": 2
+    },
+    "procurement": {
+      "history": {
+        "id": "datalens-procurement-owned-reference-v1",
+        "name": "Owned support library",
+        "rows": [
+          {
+            "id": "REF-01",
+            "instruction": "Where can I find tracking for my order?",
+            "context": "",
+            "response": "Open the order details and follow the tracking link.",
+            "language": "en",
+            "intent": "shipping",
+            "is_synthetic": false
+          },
+          {
+            "id": "REF-02",
+            "instruction": "Can I change the delivery address before dispatch?",
+            "context": "",
+            "response": "Open the order and request an address change while the parcel is awaiting dispatch.",
+            "language": "en",
+            "intent": "shipping",
+            "is_synthetic": false
+          },
+          {
+            "id": "REF-03",
+            "instruction": "Which delivery options are available at checkout?",
+            "context": "",
+            "response": "Enter the delivery postcode at checkout to see the available services.",
+            "language": "en",
+            "intent": "shipping",
+            "is_synthetic": false
+          },
+          {
+            "id": "REF-04",
+            "instruction": "How do I track two parcels from the same purchase?",
+            "context": "",
+            "response": "Open each shipment in the order details to see its separate tracking number.",
+            "language": "en",
+            "intent": "shipping",
+            "is_synthetic": false
+          },
+          {
+            "id": "REF-05",
+            "instruction": "How can I start a return?",
+            "context": "",
+            "response": "Open your purchase and choose the item you want to return.",
+            "language": "en",
+            "intent": "refund",
+            "is_synthetic": false
+          },
+          {
+            "id": "REF-06",
+            "instruction": "Where do I print the return label?",
+            "context": "",
+            "response": "Download the label from the return request in your order history.",
+            "language": "en",
+            "intent": "refund",
+            "is_synthetic": false
+          },
+          {
+            "id": "REF-07",
+            "instruction": "Can I return one item from a bundle?",
+            "context": "",
+            "response": "Check the return terms for that bundle before submitting a partial return.",
+            "language": "en",
+            "intent": "refund",
+            "is_synthetic": false
+          },
+          {
+            "id": "REF-08",
+            "instruction": "Can I cancel a return before posting the item?",
+            "context": "",
+            "response": "Open the pending return request and select cancel if it is available.",
+            "language": "en",
+            "intent": "refund",
+            "is_synthetic": false
+          },
+          {
+            "id": "REF-09",
+            "instruction": "How do I check that you received my return?",
+            "context": "",
+            "response": "Check the return tracking and the status on your return request.",
+            "language": "en",
+            "intent": "refund",
+            "is_synthetic": false
+          },
+          {
+            "id": "REF-10",
+            "instruction": "Can I get a copy of my invoice?",
+            "context": "",
+            "response": "Download the invoice from the billing tab on your order.",
+            "language": "en",
+            "intent": "billing",
+            "is_synthetic": false
+          },
+          {
+            "id": "REF-11",
+            "instruction": "Where can I view the tax charged on a purchase?",
+            "context": "",
+            "response": "Open the itemized invoice and review the tax lines.",
+            "language": "en",
+            "intent": "billing",
+            "is_synthetic": false
+          },
+          {
+            "id": "REF-12",
+            "instruction": "How do I change my billing address for future orders?",
+            "context": "",
+            "response": "Update the billing address in payment settings before your next order.",
+            "language": "en",
+            "intent": "billing",
+            "is_synthetic": false
+          },
+          {
+            "id": "REF-13",
+            "instruction": "Where can I reset my password?",
+            "context": "",
+            "response": "Use the password reset link on the sign-in page.",
+            "language": "en",
+            "intent": "account",
+            "is_synthetic": false
+          },
+          {
+            "id": "REF-14",
+            "instruction": "How do I turn on two-factor sign-in?",
+            "context": "",
+            "response": "Open account security and enroll an authenticator.",
+            "language": "en",
+            "intent": "account",
+            "is_synthetic": false
+          }
+        ]
+      },
+      "settlements": {
+        "datalens-procurement-supplier-value-v1": {
+          "mode": "package",
+          "tiers": [{"from": 1, "rate": 2}, {"from": 4, "rate": 1.5}]
+        },
+        "datalens-procurement-supplier-route-v1": {
+          "mode": "package",
+          "tiers": [{"from": 1, "rate": 6}, {"from": 6, "rate": 5}]
+        },
+        "datalens-procurement-supplier-escalation-v1": {
+          "mode": "package",
+          "tiers": [{"from": 1, "rate": 16}, {"from": 4, "rate": 13}]
+        }
+      },
+      "quotes": {
+        "datalens-procurement-supplier-value-v1": 20,
+        "datalens-procurement-supplier-route-v1": 44,
+        "datalens-procurement-supplier-escalation-v1": 90
+      },
+      "currency": "USD"
+    }
+  },
+  "datasets": [
+    {
+      "id": "datalens-procurement-supplier-value-v1",
+      "key": "A",
+      "name": "Batch-A · Value Desk",
+      "supplier": "Value Desk",
+      "version": 1,
+      "parent": null,
+      "scope": "full",
+      "claimed": 20,
+      "source": "DataLens · 项目编写 / Authored fixture",
+      "license": "Project-authored demonstration records",
+      "note": "Fictional supplier quotation and editorially constructed records.",
+      "review": "",
+      "synthetic": false,
+      "rows": [
+        {
+          "id": "VALUE-01",
+          "instruction": "Where can I find tracking for my order?",
+          "context": "",
+          "response": "Open the order details and follow the tracking link.",
+          "language": "en",
+          "intent": "shipping",
+          "is_synthetic": false
+        },
+        {
+          "id": "VALUE-02",
+          "instruction": "Can I change the delivery address before dispatch?",
+          "context": "",
+          "response": "Open the order and request an address change while the parcel is awaiting dispatch.",
+          "language": "en",
+          "intent": "shipping",
+          "is_synthetic": false
+        },
+        {
+          "id": "VALUE-03",
+          "instruction": "Which delivery options are available at checkout?",
+          "context": "",
+          "response": "Enter the delivery postcode at checkout to see the available services.",
+          "language": "en",
+          "intent": "shipping",
+          "is_synthetic": false
+        },
+        {
+          "id": "VALUE-04",
+          "instruction": "How do I track two parcels from the same purchase?",
+          "context": "",
+          "response": "Open each shipment in the order details to see its separate tracking number.",
+          "language": "en",
+          "intent": "shipping",
+          "is_synthetic": false
+        },
+        {
+          "id": "VALUE-05",
+          "instruction": "How can I start a return?",
+          "context": "",
+          "response": "Open your purchase and choose the item you want to return.",
+          "language": "en",
+          "intent": "refund",
+          "is_synthetic": false
+        },
+        {
+          "id": "VALUE-06",
+          "instruction": "Where do I print the return label?",
+          "context": "",
+          "response": "Download the label from the return request in your order history.",
+          "language": "en",
+          "intent": "refund",
+          "is_synthetic": false
+        },
+        {
+          "id": "VALUE-07",
+          "instruction": "Can I return one item from a bundle?",
+          "context": "",
+          "response": "Check the return terms for that bundle before submitting a partial return.",
+          "language": "en",
+          "intent": "refund",
+          "is_synthetic": false
+        },
+        {
+          "id": "VALUE-08",
+          "instruction": "Can I cancel a return before posting the item?",
+          "context": "",
+          "response": "Open the pending return request and select cancel if it is available.",
+          "language": "en",
+          "intent": "refund",
+          "is_synthetic": false
+        },
+        {
+          "id": "VALUE-09",
+          "instruction": "How do I check that you received my return?",
+          "context": "",
+          "response": "Check the return tracking and the status on your return request.",
+          "language": "en",
+          "intent": "refund",
+          "is_synthetic": false
+        },
+        {
+          "id": "VALUE-10",
+          "instruction": "Can I get a copy of my invoice?",
+          "context": "",
+          "response": "Download the invoice from the billing tab on your order.",
+          "language": "en",
+          "intent": "billing",
+          "is_synthetic": false
+        },
+        {
+          "id": "VALUE-11",
+          "instruction": "Where can I view the tax charged on a purchase?",
+          "context": "",
+          "response": "Open the itemized invoice and review the tax lines.",
+          "language": "en",
+          "intent": "billing",
+          "is_synthetic": false
+        },
+        {
+          "id": "VALUE-12",
+          "instruction": "How do I change my billing address for future orders?",
+          "context": "",
+          "response": "Update the billing address in payment settings before your next order.",
+          "language": "en",
+          "intent": "billing",
+          "is_synthetic": false
+        },
+        {
+          "id": "VALUE-13",
+          "instruction": "Where can I reset my password?",
+          "context": "",
+          "response": "Use the password reset link on the sign-in page.",
+          "language": "en",
+          "intent": "account",
+          "is_synthetic": false
+        },
+        {
+          "id": "VALUE-14",
+          "instruction": "How do I turn on two-factor sign-in?",
+          "context": "",
+          "response": "Open account security and enroll an authenticator.",
+          "language": "en",
+          "intent": "account",
+          "is_synthetic": false
+        },
+        {
+          "id": "VALUE-15",
+          "instruction": "What should a buyer do when a parcel scan shows a depot transfer after a delivery exception?",
+          "context": "",
+          "response": "Check the next carrier scan and contact the support team if the delivery estimate has passed.",
+          "language": "en",
+          "intent": "shipping",
+          "is_synthetic": false
+        },
+        {
+          "id": "VALUE-16",
+          "instruction": "How should a refund be handled when a gift balance and a bank card funded the same purchase?",
+          "context": "",
+          "response": "Check the refund allocation for each payment method in the order details.",
+          "language": "en",
+          "intent": "refund",
+          "is_synthetic": false
+        },
+        {
+          "id": "VALUE-17",
+          "instruction": "How can a customer verify a new email address after their previous mailbox was closed?",
+          "context": "",
+          "response": "Start the verified account recovery process and provide the requested ownership evidence.",
+          "language": "en",
+          "intent": "account",
+          "is_synthetic": false
+        },
+        {
+          "id": "VALUE-18",
+          "instruction": "My pickup locker never sent an access code. Can I still collect the order?",
+          "context": "",
+          "response": "Request a replacement pickup code from the carrier using your parcel reference.",
+          "language": "en",
+          "intent": "shipping",
+          "is_synthetic": false
+        },
+        {
+          "id": "VALUE-19",
+          "instruction": "The courier arrived before the agreed time. Can I book another slot?",
+          "context": "",
+          "response": "Open the missed-delivery notice and choose another delivery slot.",
+          "language": "en",
+          "intent": "shipping",
+          "is_synthetic": false
+        },
+        {
+          "id": "VALUE-20",
+          "instruction": "My invoice needs our purchase order number on it. Can it be reissued?",
+          "context": "",
+          "response": "Send the invoice reference and purchase order number to billing support.",
+          "language": "en",
+          "intent": "billing",
+          "is_synthetic": false
+        }
+      ]
+    },
+    {
+      "id": "datalens-procurement-supplier-route-v1",
+      "key": "B",
+      "name": "Batch-B · Route Desk",
+      "supplier": "Route Desk",
+      "version": 1,
+      "parent": null,
+      "scope": "full",
+      "claimed": 8,
+      "source": "DataLens · 项目编写 / Authored fixture",
+      "license": "Project-authored demonstration records",
+      "note": "Fictional supplier quotation and editorially constructed records.",
+      "review": "",
+      "synthetic": false,
+      "rows": [
+        {
+          "id": "ROUTE-01",
+          "instruction": "My parcel is at a locker that is out of service. Where can I collect it?",
+          "context": "",
+          "response": "Ask the carrier to move the parcel to an accessible pickup point.",
+          "language": "en",
+          "intent": "shipping",
+          "is_synthetic": false
+        },
+        {
+          "id": "ROUTE-02",
+          "instruction": "The carrier says my freight shipment needs a liftgate. How do I arrange one?",
+          "context": "",
+          "response": "Ask freight support to add liftgate service and confirm the new appointment.",
+          "language": "en",
+          "intent": "shipping",
+          "is_synthetic": false
+        },
+        {
+          "id": "ROUTE-03",
+          "instruction": "Our loading bay is closed at weekends. Could you give the driver a contact number?",
+          "context": "",
+          "response": "Please ask dispatch to call the receiving desk at +1-202-555-0146 to reschedule.",
+          "language": "en",
+          "intent": "shipping",
+          "is_synthetic": false
+        },
+        {
+          "id": "ROUTE-04",
+          "instruction": "My replacement shipment is stuck waiting for customs paperwork. Who should send it?",
+          "context": "",
+          "response": "Open a customs support case with the shipment reference so the documents can be checked.",
+          "language": "en",
+          "intent": "shipping",
+          "is_synthetic": false
+        },
+        {
+          "id": "ROUTE-05",
+          "instruction": "Only one carton arrived from a two-carton shipment. What happens to the second?",
+          "context": "",
+          "response": "Compare both carton references and report the missing carton to the carrier.",
+          "language": "en",
+          "intent": "shipping",
+          "is_synthetic": false
+        },
+        {
+          "id": "ROUTE-06",
+          "instruction": "The delivery photo shows a different street. How do I dispute the delivery?",
+          "context": "",
+          "response": "Open a delivery dispute with the tracking reference and describe the location mismatch.",
+          "language": "en",
+          "intent": "shipping",
+          "is_synthetic": false
+        },
+        {
+          "id": "ROUTE-07",
+          "instruction": "The island ferry was cancelled. Does the parcel stay at the mainland depot?",
+          "context": "",
+          "response": "Contact the depot with the tracking reference to confirm the next available transfer.",
+          "language": "en",
+          "intent": "shipping",
+          "is_synthetic": false
+        },
+        {
+          "id": "ROUTE-08",
+          "instruction": "Can a refrigerated shipment still be delivered after a cold-chain delay?",
+          "context": "",
+          "response": "Ask the carrier to verify the recorded temperature before accepting the delivery.",
+          "language": "en",
+          "intent": "shipping",
+          "is_synthetic": false
+        }
+      ]
+    },
+    {
+      "id": "datalens-procurement-supplier-escalation-v1",
+      "key": "C",
+      "name": "Batch-C · Account Escalations",
+      "supplier": "Account Escalations",
+      "version": 1,
+      "parent": null,
+      "scope": "full",
+      "claimed": 6,
+      "source": "DataLens · 项目编写 / Authored fixture",
+      "license": "Project-authored demonstration records",
+      "note": "Fictional supplier quotation and editorially constructed records.",
+      "review": "",
+      "synthetic": false,
+      "rows": [
+        {
+          "id": "ESC-01",
+          "instruction": "Our only workspace owner left the company and the old identity provider is offline. How can we transfer ownership without creating a second workspace?",
+          "context": "",
+          "response": "Open an ownership recovery case. Supply the workspace identifier and the requested proof of organizational authority through the verified support channel.",
+          "language": "en",
+          "intent": "account",
+          "is_synthetic": false
+        },
+        {
+          "id": "ESC-02",
+          "instruction": "A domain migration created two identities for one employee. How can we reconcile them while preserving their audit history?",
+          "context": "",
+          "response": "Identify both account IDs and ask identity support to review a controlled reconciliation before changing either membership.",
+          "language": "en",
+          "intent": "account",
+          "is_synthetic": false
+        },
+        {
+          "id": "ESC-03",
+          "instruction": "Our accessibility contact uses a screen reader and has lost their hardware key. Which recovery path preserves their delegated access?",
+          "context": "",
+          "response": "Use the accessible identity recovery channel and ask support to verify both ownership and delegated permissions before replacing the key.",
+          "language": "en",
+          "intent": "account",
+          "is_synthetic": false
+        },
+        {
+          "id": "ESC-04",
+          "instruction": "An administrator is locked out after rotating our signing certificate. How do we restore tenant access while keeping the rotation auditable?",
+          "context": "",
+          "response": "Record the tenant identifier and certificate-change time in an identity recovery case. Have a verified administrator approve the recovery.",
+          "language": "en",
+          "intent": "account",
+          "is_synthetic": false
+        },
+        {
+          "id": "ESC-05",
+          "instruction": "An acquisition left two tenants claiming our verified domain. How can we move the domain while keeping subsidiaries isolated?",
+          "context": "",
+          "response": "Gather both tenant identifiers and domain ownership evidence for a reviewed transfer and ask support to confirm the intended isolation boundaries.",
+          "language": "en",
+          "intent": "account",
+          "is_synthetic": false
+        },
+        {
+          "id": "ESC-06",
+          "instruction": "A restored backup shows an obsolete owner after an estate transfer. How can the authorized representative correct the account record?",
+          "context": "",
+          "response": "Submit the account identifier and requested authorization documents through the designated account recovery channel for manual review.",
+          "language": "en",
+          "intent": "account",
+          "is_synthetic": false
+        }
+      ]
+    }
+  ]
+}

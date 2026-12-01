@@ -1,0 +1,182 @@
+{
+  "projection": "pca",
+  "clustering": "HDBSCAN",
+  "groups": [
+    {
+      "cluster": -1,
+      "size": 18,
+      "words": [
+        "the",
+        "for",
+        "how",
+        "refund",
+        "an"
+      ]
+    }
+  ],
+  "points": [
+    {
+      "dataset": "quality-demo-Q",
+      "line": 1,
+      "cluster": -1,
+      "xy": [
+        -0.6272942423820496,
+        -0.12187179923057556
+      ]
+    },
+    {
+      "dataset": "quality-demo-Q",
+      "line": 2,
+      "cluster": -1,
+      "xy": [
+        -0.6272940635681152,
+        -0.1218719482421875
+      ]
+    },
+    {
+      "dataset": "quality-demo-Q",
+      "line": 3,
+      "cluster": -1,
+      "xy": [
+        -0.5837700963020325,
+        -0.09796739369630814
+      ]
+    },
+    {
+      "dataset": "quality-demo-Q",
+      "line": 4,
+      "cluster": -1,
+      "xy": [
+        -0.0702429711818695,
+        -0.08271829783916473
+      ]
+    },
+    {
+      "dataset": "quality-demo-Q",
+      "line": 5,
+      "cluster": -1,
+      "xy": [
+        -0.05748933181166649,
+        -0.07582025974988937
+      ]
+    },
+    {
+      "dataset": "quality-demo-Q",
+      "line": 6,
+      "cluster": -1,
+      "xy": [
+        0.1734703630208969,
+        0.09979328513145447
+      ]
+    },
+    {
+      "dataset": "quality-demo-Q",
+      "line": 7,
+      "cluster": -1,
+      "xy": [
+        0.11752857267856598,
+        0.21382023394107819
+      ]
+    },
+    {
+      "dataset": "quality-demo-Q",
+      "line": 8,
+      "cluster": -1,
+      "xy": [
+        0.23001669347286224,
+        -0.05541789159178734
+      ]
+    },
+    {
+      "dataset": "quality-demo-Q",
+      "line": 9,
+      "cluster": -1,
+      "xy": [
+        0.12082885205745697,
+        -0.06570994853973389
+      ]
+    },
+    {
+      "dataset": "quality-demo-Q",
+      "line": 10,
+      "cluster": -1,
+      "xy": [
+        0.05254111811518669,
+        0.08614438772201538
+      ]
+    },
+    {
+      "dataset": "quality-demo-Q",
+      "line": 11,
+      "cluster": -1,
+      "xy": [
+        0.14800767600536346,
+        -0.04742845520377159
+      ]
+    },
+    {
+      "dataset": "quality-demo-Q",
+      "line": 12,
+      "cluster": -1,
+      "xy": [
+        0.5038094520568848,
+        -0.5687393546104431
+      ]
+    },
+    {
+      "dataset": "quality-demo-Q",
+      "line": 13,
+      "cluster": -1,
+      "xy": [
+        0.16264201700687408,
+        0.6942390203475952
+      ]
+    },
+    {
+      "dataset": "quality-demo-Q",
+      "line": 14,
+      "cluster": -1,
+      "xy": [
+        0.22585242986679077,
+        0.1303192377090454
+      ]
+    },
+    {
+      "dataset": "quality-demo-Q",
+      "line": 15,
+      "cluster": -1,
+      "xy": [
+        0.5038094520568848,
+        -0.5687393546104431
+      ]
+    },
+    {
+      "dataset": "quality-demo-R",
+      "line": 1,
+      "cluster": -1,
+      "xy": [
+        -0.6272940635681152,
+        -0.12187186628580093
+      ]
+    },
+    {
+      "dataset": "quality-demo-R",
+      "line": 2,
+      "cluster": -1,
+      "xy": [
+        0.16264201700687408,
+        0.6942390203475952
+      ]
+    },
+    {
+      "dataset": "quality-demo-R",
+      "line": 3,
+      "cluster": -1,
+      "xy": [
+        0.19223596155643463,
+        0.009601416066288948
+      ]
+    }
+  ],
+  "embedding_model": "corpus LSA (character TF-IDF + SVD)"
+}

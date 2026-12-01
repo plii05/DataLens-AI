@@ -123,3 +123,14 @@ node --test tests/*.test.mjs
 ```
 
 测试需要 Node.js 22 或更高版本，包含浏览器与 Python 两套实现的全部样例指标和逐行问题对照。FastAPI 接口说明在本机服务的 `/docs`。标准化输入格式见 `dist/data/demo.json`，API 接收相同结构。项目提供浏览器模块、Python 决策引擎、FastAPI、SQLite，以及合成数据和生成脚本。
+
+## 仓库内容
+
+| 路径 | 内容 |
+|---|---|
+| `dist/` | 静态工作台、演示数据与浏览器决策模块；克隆后即可 `python -m datalens serve` 或 `python -m http.server 8000 --directory dist` |
+| `datalens/` | Python 决策引擎、FastAPI、流式 CLI |
+| `tests/` | 浏览器模块与 Python 引擎对照测试 |
+| `docs/` | 归类、质检、求解、来源与模型评审说明 |
+
+`dist/` 是可运行工作台的一部分，不是构建缓存。缺少该目录时，页面、Docker 镜像和大部分 Node 测试都无法运行。生成的自打包文件写在 `dist/downloads/`，已加入 `.gitignore`。

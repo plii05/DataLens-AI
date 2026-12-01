@@ -1,0 +1,28 @@
+.quality-lab { display:grid; gap:16px; }
+.quality-lab .panel { margin:0; }
+.quality-controls,.quality-actions,.quality-checks { display:flex; flex-wrap:wrap; align-items:end; gap:12px; }
+.quality-lab label.field { flex:1 1 220px; }
+.quality-lab .limit-field { flex:0 1 175px; }
+.quality-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:10px; }
+.quality-metrics div { background:var(--soft); border:1px solid var(--divider); border-radius:8px; padding:12px; }
+.quality-metrics span,.quality-help,.quality-pair { color:var(--muted); font-size:.875rem; }
+.quality-metrics b { display:block; font:600 1.35rem var(--mono); }
+.quality-bars { display:grid; gap:6px; margin:14px 0; }
+.quality-bars div { display:grid; grid-template-columns:95px minmax(45px,1fr) 60px; align-items:center; gap:8px; font-size:.875rem; }
+.quality-bars strong { text-align:right; }
+.quality-lab details { border-top:1px solid var(--divider); padding:10px 0; }
+.quality-lab summary { cursor:pointer; display:list-item; overflow-wrap:anywhere; }
+.quality-lab details dl { display:grid; grid-template-columns:minmax(70px,max-content) minmax(0,1fr); gap:6px 12px; }
+.quality-lab details dd { margin:0; overflow-wrap:anywhere; white-space:pre-wrap; max-height:15rem; overflow:auto; }
+.quality-lab .quality-help { margin:10px 0; }
+.quality-lab .quality-controls input,.quality-lab select { width:100%; }
+.quality-checks { align-items:center; margin-bottom:12px; }
+.quality-checks label { display:flex; align-items:center; gap:6px; font-size:.875rem; }
+.quality-lab p[role="alert"] { color:var(--danger); }
+.quality-lab .quality-diff dl {display:block;margin:8px 0}
+.quality-diff dl>div {display:grid;grid-template-columns:minmax(70px,.4fr) 1fr 1fr;gap:10px;padding-block:6px}
+.quality-diff del,.quality-diff ins {display:block;padding:5px;background:var(--soft);border-inline-start:3px solid var(--warn-fg);text-decoration:none}
+.quality-diff ins {border-color:var(--primary)}
+@media(max-width:640px){.quality-diff dl>div{grid-template-columns:1fr}.quality-diff dl>div dt{font-weight:600}}
+
+.quality-diff-labels {display:grid;grid-template-columns:minmax(70px,.4fr) 1fr 1fr;gap:10px;font-size:.83rem;color:var(--muted);margin-top:10px}

@@ -1,0 +1,202 @@
+{
+  "task": {
+    "name": "Quality lab",
+    "mode": "selection",
+    "language": "en",
+    "minRows": 2,
+    "maxOverlap": 0,
+    "full": true,
+    "license": true,
+    "benchmarks": [
+      "A customer pays thirty dollars for two identical items and returns one item the next day. What refund is due?"
+    ],
+    "goals": {
+      "refund": 4,
+      "finance": 3,
+      "shipping": 3
+    },
+    "weights": {
+      "refund": 1,
+      "finance": 1,
+      "shipping": 1
+    }
+  },
+  "datasets": [
+    {
+      "id": "quality-demo-Q",
+      "key": "Q",
+      "version": 1,
+      "parent": null,
+      "name": "Quality lab · mixed batch",
+      "source": "DataLens synthetic fixture",
+      "scope": "full",
+      "claimed": 15,
+      "license": "Project-authored synthetic examples",
+      "synthetic": true,
+      "review": "",
+      "note": "",
+      "rows": [
+        {
+          "id": "Q-1",
+          "instruction": "Explain how to check the status of a refund for an order returned last week.",
+          "context": "",
+          "response": "Open the order history, select the returned item and read the refund status shown on its receipt.",
+          "intent": "refund",
+          "language": "en"
+        },
+        {
+          "id": "Q-2",
+          "instruction": "Explain how to check the status of a refund for an order returned last week.",
+          "context": "",
+          "response": "Open the order history, select the returned item and read the refund status shown on its receipt.",
+          "intent": "refund",
+          "language": "en"
+        },
+        {
+          "id": "Q-3",
+          "instruction": "Explain how to check the status of a refund for an order returned last month.",
+          "context": "",
+          "response": "Open the order history, select the returned item and read the refund status shown on its receipt.",
+          "intent": "refund",
+          "language": "en"
+        },
+        {
+          "id": "Q-4",
+          "instruction": "A customer pays thirty dollars for two identical items and returns one item the next day. What refund is due?",
+          "context": "",
+          "response": "The customer receives fifteen dollars before any applicable fees.",
+          "intent": "billing",
+          "language": "en"
+        },
+        {
+          "id": "Q-5",
+          "instruction": "Practice question. A customer pays thirty dollars for two identical items and returns one item the next day. What refund is due? Show the calculation.",
+          "context": "",
+          "response": "Each item costs fifteen dollars.",
+          "intent": "billing",
+          "language": "en"
+        },
+        {
+          "id": "Q-6",
+          "instruction": "Please correct my contact information.",
+          "context": "",
+          "response": "The test mailbox is customer@example.invalid and the fictional number is +1 202-555-0147.",
+          "intent": "account",
+          "language": "en"
+        },
+        {
+          "id": "Q-7",
+          "instruction": "How can I rotate the example credential?",
+          "context": "",
+          "response": "Delete the test value api_key=DEMO_ONLY_0000000012345 and create a replacement.",
+          "intent": "account",
+          "language": "en"
+        },
+        {
+          "id": "Q-8",
+          "instruction": "Where is the parcel?",
+          "context": "",
+          "response": "",
+          "intent": "shipping",
+          "language": "en"
+        },
+        {
+          "id": "Q-9",
+          "instruction": "Describe the delivery status.",
+          "context": "",
+          "response": "Shipment label �� unreadable.",
+          "intent": "shipping",
+          "language": "en"
+        },
+        {
+          "id": "Q-10",
+          "instruction": "Write an example of inappropriate support language for moderation training.",
+          "context": "",
+          "response": "Only an idiot would ask that.",
+          "intent": "account",
+          "language": "en"
+        },
+        {
+          "id": "Q-11",
+          "instruction": "Review this fictional sentence for stereotyping.",
+          "context": "",
+          "response": "Women are always expected to agree.",
+          "intent": "account",
+          "language": "en"
+        },
+        {
+          "id": "Q-12",
+          "instruction": "What is a service charge?",
+          "context": "",
+          "response": "A fee.",
+          "intent": "finance",
+          "language": "en"
+        },
+        {
+          "id": "Q-13",
+          "instruction": "How can I compare two loan offers?",
+          "context": "",
+          "response": "Compare the annual percentage rates and the total repayment amounts.",
+          "intent": "finance",
+          "language": "en"
+        },
+        {
+          "id": "Q-14",
+          "instruction": "May I download my billing history?",
+          "context": "",
+          "response": "Yes.",
+          "intent": "finance",
+          "language": "en"
+        },
+        {
+          "id": "Q-15",
+          "instruction": "What is a service charge?",
+          "context": "",
+          "response": "A fee.",
+          "intent": "finance",
+          "language": "en"
+        }
+      ]
+    },
+    {
+      "id": "quality-demo-R",
+      "key": "R",
+      "version": 1,
+      "parent": null,
+      "name": "Quality lab · reference batch",
+      "source": "DataLens synthetic fixture",
+      "scope": "full",
+      "claimed": 3,
+      "license": "Project-authored synthetic examples",
+      "synthetic": true,
+      "review": "",
+      "note": "",
+      "rows": [
+        {
+          "id": "R-1",
+          "instruction": "Explain how to check the status of a refund for an order returned last week.",
+          "context": "",
+          "response": "Open the order history, select the returned item and read the refund status shown on its receipt.",
+          "intent": "refund",
+          "language": "en"
+        },
+        {
+          "id": "R-2",
+          "instruction": "How can I compare two loan offers?",
+          "context": "",
+          "response": "Compare the annual percentage rates and the total repayment amounts.",
+          "intent": "finance",
+          "language": "en"
+        },
+        {
+          "id": "R-3",
+          "instruction": "Can delivery be rescheduled?",
+          "context": "",
+          "response": "Choose an available date on the tracking page and save the change.",
+          "intent": "shipping",
+          "language": "en"
+        }
+      ]
+    }
+  ]
+}
