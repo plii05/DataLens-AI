@@ -1,0 +1,6 @@
+[
+  {"id":"example-1","instruction":"My parcel is delayed. Where is the shipment?","response":"Open the carrier tracking page.","language":"en"},
+  {"id":"example-2","instruction":"How do I get my money back after a return?","response":"Check the original payment method for the credit.","language":"en"},
+  {"id":"example-3","instruction":"I forgot my passcode and cannot access my profile.","response":"Use account recovery.","intent":"billing","language":"en"},
+  {"id":"example-4","instruction":"What colour are dolphins?","response":"Many are grey.","language":"en"}
+]

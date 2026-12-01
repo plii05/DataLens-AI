@@ -1,0 +1,273 @@
+{
+  "scope": "合成小样本；结果仅描述此评测集",
+  "queryCount": 10,
+  "ranking": {
+    "lexical": {
+      "top1": 0.2,
+      "mrr": 0.3,
+      "queries": [
+        {
+          "query": "money back after cancellation",
+          "target": "returns",
+          "top": null,
+          "rank": null
+        },
+        {
+          "query": "customer support refund",
+          "target": "returns",
+          "top": "unverified",
+          "rank": 2
+        },
+        {
+          "query": "when will my package arrive",
+          "target": "parcel",
+          "top": null,
+          "rank": null
+        },
+        {
+          "query": "customer support shipping",
+          "target": "parcel",
+          "top": "unverified",
+          "rank": 2
+        },
+        {
+          "query": "forgotten signin credentials",
+          "target": "profile",
+          "top": null,
+          "rank": null
+        },
+        {
+          "query": "cannot reset my password",
+          "target": "profile",
+          "top": "profile",
+          "rank": 1
+        },
+        {
+          "query": "receipt shows an unexpected fee",
+          "target": "charges",
+          "top": null,
+          "rank": null
+        },
+        {
+          "query": "explain billing on my statement",
+          "target": "charges",
+          "top": "charges",
+          "rank": 1
+        },
+        {
+          "query": "reverse an unwanted purchase",
+          "target": "returns",
+          "top": null,
+          "rank": null
+        },
+        {
+          "query": "unable to authenticate",
+          "target": "profile",
+          "top": null,
+          "rank": null
+        }
+      ]
+    },
+    "hybrid": {
+      "top1": 0.6,
+      "mrr": 0.7,
+      "queries": [
+        {
+          "query": "money back after cancellation",
+          "target": "returns",
+          "top": "returns",
+          "rank": 1
+        },
+        {
+          "query": "customer support refund",
+          "target": "returns",
+          "top": "unverified",
+          "rank": 2
+        },
+        {
+          "query": "when will my package arrive",
+          "target": "parcel",
+          "top": "parcel",
+          "rank": 1
+        },
+        {
+          "query": "customer support shipping",
+          "target": "parcel",
+          "top": "unverified",
+          "rank": 2
+        },
+        {
+          "query": "forgotten signin credentials",
+          "target": "profile",
+          "top": "profile",
+          "rank": 1
+        },
+        {
+          "query": "cannot reset my password",
+          "target": "profile",
+          "top": "profile",
+          "rank": 1
+        },
+        {
+          "query": "receipt shows an unexpected fee",
+          "target": "charges",
+          "top": "charges",
+          "rank": 1
+        },
+        {
+          "query": "explain billing on my statement",
+          "target": "charges",
+          "top": "charges",
+          "rank": 1
+        },
+        {
+          "query": "reverse an unwanted purchase",
+          "target": "returns",
+          "top": null,
+          "rank": null
+        },
+        {
+          "query": "unable to authenticate",
+          "target": "profile",
+          "top": null,
+          "rank": null
+        }
+      ]
+    },
+    "quality_rerank": {
+      "top1": 0.8,
+      "mrr": 0.8,
+      "queries": [
+        {
+          "query": "money back after cancellation",
+          "target": "returns",
+          "top": "returns",
+          "rank": 1
+        },
+        {
+          "query": "customer support refund",
+          "target": "returns",
+          "top": "returns",
+          "rank": 1
+        },
+        {
+          "query": "when will my package arrive",
+          "target": "parcel",
+          "top": "parcel",
+          "rank": 1
+        },
+        {
+          "query": "customer support shipping",
+          "target": "parcel",
+          "top": "parcel",
+          "rank": 1
+        },
+        {
+          "query": "forgotten signin credentials",
+          "target": "profile",
+          "top": "profile",
+          "rank": 1
+        },
+        {
+          "query": "cannot reset my password",
+          "target": "profile",
+          "top": "profile",
+          "rank": 1
+        },
+        {
+          "query": "receipt shows an unexpected fee",
+          "target": "charges",
+          "top": "charges",
+          "rank": 1
+        },
+        {
+          "query": "explain billing on my statement",
+          "target": "charges",
+          "top": "charges",
+          "rank": 1
+        },
+        {
+          "query": "reverse an unwanted purchase",
+          "target": "returns",
+          "top": null,
+          "rank": null
+        },
+        {
+          "query": "unable to authenticate",
+          "target": "profile",
+          "top": null,
+          "rank": null
+        }
+      ]
+    }
+  },
+  "nearDuplicate": {
+    "threshold": 0.78,
+    "matrix": {
+      "TP": 3,
+      "FN": 1,
+      "FP": 3,
+      "TN": 1
+    },
+    "precision": 0.5,
+    "recall": 0.75,
+    "pairs": [
+      {
+        "left": "where is my order",
+        "right": "where is my order?",
+        "truth": true,
+        "predicted": true,
+        "similarity": 0.971
+      },
+      {
+        "left": "please cancel my order",
+        "right": "please cancel this order",
+        "truth": true,
+        "predicted": true,
+        "similarity": 0.87
+      },
+      {
+        "left": "refund for my parcel",
+        "right": "refund for the parcel",
+        "truth": true,
+        "predicted": true,
+        "similarity": 0.878
+      },
+      {
+        "left": "reset my account password",
+        "right": "change my sign in credentials",
+        "truth": true,
+        "predicted": false,
+        "similarity": 0.37
+      },
+      {
+        "left": "please cancel my order",
+        "right": "please do not cancel my order",
+        "truth": false,
+        "predicted": true,
+        "similarity": 0.863
+      },
+      {
+        "left": "where is my order",
+        "right": "why is my card declined",
+        "truth": false,
+        "predicted": false,
+        "similarity": 0.6
+      },
+      {
+        "left": "update billing address",
+        "right": "update shipping address",
+        "truth": false,
+        "predicted": true,
+        "similarity": 0.844
+      },
+      {
+        "left": "invoice for order 123",
+        "right": "invoice for order 456",
+        "truth": false,
+        "predicted": true,
+        "similarity": 0.857
+      }
+    ]
+  }
+}

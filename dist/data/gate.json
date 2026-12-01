@@ -1,0 +1,28 @@
+{
+  "name": "英文客服指令微调",
+  "mode": "selection",
+  "language": "en",
+  "minRows": 100,
+  "maxOverlap": 0,
+  "full": true,
+  "license": true,
+  "benchmarks": [
+    "Could you check the refund status for order B0001?",
+    "Where is the shipment associated with order B0002?",
+    "How do I update the account attached to order B0003?",
+    "Can you explain the charge on invoice B0004?",
+    "Could you check the refund status for order B0005?"
+  ],
+  "goals": {
+    "refund": 650,
+    "shipping": 450,
+    "account": 150,
+    "billing": 150
+  },
+  "weights": {
+    "refund": 3,
+    "shipping": 2,
+    "account": 1,
+    "billing": 1
+  }
+}
