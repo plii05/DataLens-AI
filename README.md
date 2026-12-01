@@ -1,8 +1,12 @@
 # DataLens AI
 
+[English](README.en.md)
+
 DataLens AI 用于训练数据选型与交付验收。默认采购案例中，最便宜的供应商有 70% 的可用记录与已有库存重复。工作台把历史重合、评测泄漏、整改后的真实增量和报价放在一起，供团队决定应该购买哪些批次。
 
-[打开在线采购案例](https://datalens-ai-workbench-k8m4.bushyolive1024.chatgpt.site) · [案例数据与验证口径](docs/demo.md)
+[打开 GitHub Pages 采购案例](https://plii05.github.io/DataLens-AI/) · [案例数据与验证口径](docs/demo.md)
+
+> 合并到 `main` 后，在仓库 **Settings → Pages → Build and deployment** 将 Source 设为 **GitHub Actions**，站点才会首次发布。启用前仍可使用[原托管演示](https://datalens-ai-workbench-k8m4.bushyolive1024.chatgpt.site)。建议在仓库 About 中把 Homepage 设为 Pages 地址，并添加 topics：`llm`、`training-data`、`data-quality`、`procurement`、`evaluation`、`fastapi`。
 
 ## 先跑一遍采购决策
 
@@ -134,3 +138,7 @@ node --test tests/*.test.mjs
 | `docs/` | 归类、质检、求解、来源与模型评审说明 |
 
 `dist/` 是可运行工作台的一部分，不是构建缓存。缺少该目录时，页面、Docker 镜像和大部分 Node 测试都无法运行。生成的自打包文件写在 `dist/downloads/`，已加入 `.gitignore`。
+
+## 许可
+
+本项目以 [MIT License](LICENSE) 发布。
