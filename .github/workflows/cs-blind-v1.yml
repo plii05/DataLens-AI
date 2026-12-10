@@ -1,7 +1,7 @@
 name: CS blind model review
 on:
   push:
-    branches: [cs-blind-v1-judge]
+    branches: [cs-blind-logic-v3]
     paths: ['.github/workflows/cs-blind-v1.yml']
 permissions:
   contents: read
@@ -21,5 +21,5 @@ jobs:
           rm scores.json
       - uses: actions/upload-artifact@v4
         with:
-          name: sealed-model-review-v2
+          name: sealed-model-review-v3
           path: scores.cms
