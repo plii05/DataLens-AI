@@ -157,6 +157,19 @@ def judge(project, limit=5, seed=42, allow_remote=False):
         'strata':strata,'population':sum(s['population'] for s in strata)})
 
 
+RULE_CHECK = (
+    "Before scoring, identify the binding rule, relevant case state, permissions and required order of actions. "
+    "Compare them with what the candidate answer actually claims or recommends. "
+    "For factual accuracy, a wrong core decision that contradicts the supplied rule merits 1; a consequential unsupported detail or an unverified claim of completed action merits at most 2. "
+    "Distinguish an uncheckable claim from one contradicted by the record. "
+    "For logical coherence, test whether the conclusion follows in this case and whether the steps can be performed in the stated order. "
+    "Mutually contradictory core steps merit 1; a broken prerequisite or invalid inference central to the answer merits at most 2. "
+    "Assess the dimensions separately; a factual mistake alone need not make an otherwise valid inference incoherent. "
+    "In each of these two reasons, briefly identify the decisive evidence and the corresponding claim in the answer. "
+    "Check that the score agrees with that finding. "
+)
+
+
 def score_selected(selected, allow_remote, seed, sampling):
     schema = Rubric.model_json_schema()
     records = []
@@ -165,7 +178,7 @@ def score_selected(selected, allow_remote, seed, sampling):
         raw = chat('Evaluate the SFT sample against this JSON Schema. Give concise reasons. '
                    'Award response depth for necessary and supported detail. Penalize irrelevant, '
                    'unsupported elaboration. Concise complete answers can earn full marks. '
-                   'Use null for factual accuracy when evidence is insufficient. Schema: ' +
+                   'Use null for factual accuracy when evidence is insufficient. ' + RULE_CHECK + 'Schema: ' +
                    json.dumps(schema, separators=(',', ':')), material, allow_remote)
         ratings = Rubric.model_validate(raw, strict=True).model_dump()
         raw_scores = {key: ratings[key]['score'] for key in DIMENSIONS}
@@ -175,7 +188,7 @@ def score_selected(selected, allow_remote, seed, sampling):
                             verbosity={'rule':'repeated-sentence-v1','repeated':duplicates,
                                        'eligible_sentences':sentences,'nominal_deduction':deduction,
                                        'deduction':raw_scores['response_depth']-ratings['response_depth']['score']}))
-    return dict(model=os.getenv('DATALENS_MODEL'), sample_seed=seed, rubric='sft-v2', records=records,
+    return dict(model=os.getenv('DATALENS_MODEL'), sample_seed=seed, rubric='sft-v2-rule-check', records=records,
                 sampling=sampling)
 
 
