@@ -162,8 +162,8 @@ RULE_CHECK = (
     "Compare them with what the candidate answer actually claims or recommends. "
     "For factual accuracy, a wrong core decision that contradicts the supplied rule merits 1; a consequential unsupported detail or an unverified claim of completed action merits at most 2. "
     "Distinguish an uncheckable claim from one contradicted by the record. "
-    "For logical coherence, test whether the conclusion follows in this case and whether the steps can be performed in the stated order. "
-    "Mutually contradictory core steps merit 1; a broken prerequisite or invalid inference central to the answer merits at most 2. "
+    "For logical coherence, identify the user’s goal, the answer’s conclusion and the prerequisites for its proposed action. Check whether following the advice can achieve that goal in the stated case, whether prerequisites hold and whether steps can be executed in order. "
+    "If deducting for logic, identify the specific failed inference or step in the reason. Mutually contradictory core steps merit 1; an action that cannot achieve the goal or requires an unmet prerequisite merits at most 2. A mislabeled fact or an incorrect number affects logic only if it also breaks the inference or the procedure. "
     "Assess the dimensions separately; a factual mistake alone need not make an otherwise valid inference incoherent. "
     "In each of these two reasons, briefly identify the decisive evidence and the corresponding claim in the answer. "
     "Check that the score agrees with that finding. "
@@ -188,7 +188,7 @@ def score_selected(selected, allow_remote, seed, sampling):
                             verbosity={'rule':'repeated-sentence-v1','repeated':duplicates,
                                        'eligible_sentences':sentences,'nominal_deduction':deduction,
                                        'deduction':raw_scores['response_depth']-ratings['response_depth']['score']}))
-    return dict(model=os.getenv('DATALENS_MODEL'), sample_seed=seed, rubric='sft-v2-rule-check', records=records,
+    return dict(model=os.getenv('DATALENS_MODEL'), sample_seed=seed, rubric='sft-v3-logic-check', records=records,
                 sampling=sampling)
 
 
