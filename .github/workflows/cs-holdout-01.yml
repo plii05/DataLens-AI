@@ -1,0 +1,66 @@
+name: Blind holdout comparison
+on:
+  push:
+    branches: [cs-holdout-01-comparison]
+    paths: ['.github/workflows/cs-holdout-01.yml']
+permissions:
+  contents: read
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: v2
+            judge_ref: f420504b75eb9023cb1a1907df0cb2e7c26233b1
+          - version: v3
+            judge_ref: cba67d211628628464cce75878216d7fb322b9f3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.judge_ref }}
+          path: frozen
+      - name: Run frozen judge on held-out text
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          set -eu
+          cp eval/cs-holdout-01/inputs.json frozen/eval/cs-blind-v1/inputs.json
+          cd frozen
+          sed -i "s/'CS-BLIND-v1'/'CS-HOLDOUT-01'/" eval/cs-blind-v1/judge.py
+          python eval/cs-blind-v1/judge.py
+          cat > recipient.pem <<'CERT'
+          -----BEGIN CERTIFICATE-----
+          MIIEBTCCAm2gAwIBAgIUf+TVjzFvp3toumSHw11TjgSD69wwDQYJKoZIhvcNAQEL
+          BQAwEjEQMA4GA1UEAwwHaG9sZG91dDAeFw0yNjEyMTAwODQzMDZaFw0yNzA2MDgw
+          ODQzMDZaMBIxEDAOBgNVBAMMB2hvbGRvdXQwggGiMA0GCSqGSIb3DQEBAQUAA4IB
+          jwAwggGKAoIBgQCfWsfhTd4i1Zc6gMIBAfvzOKHO4aMVUxExHPL82a9NtmIGGsMD
+          teN6pWUhP7Ef/yCMZYwbmSM0JLtLGBwAG8GFarJa8v6YnfKzMOAyMaAmLj3R4Luo
+          66dP6WgNDPXhlgZGlrzwIp3a3WmZw3P6HeBFIQeOHXXw1/O5X0U1B//g50SPptbj
+          ZDI7NLx/dk5OzdqCG/W68xson5SWats4SweVuOjrCc6fge3xs9K9SkncFtuLNEx6
+          6D2MBDaRnnumS3or5zze41yBMdkCvSq14dycwKxhqRkQXAruvlp6pHQ/Nj4jjOvR
+          VsDMlVFNmG8QDZC8AqAmeu2vs9Bbn7JAm7Vb80s6Gx3oNsJVcgcQMF9fIYaccGx4
+          nCJBDoOjhfqMOM4P76B3sS8VYWPFXeUIO9/AnEhw2iA27L9WROTyaROPgDPoYjCF
+          dKmIDLs7FWr/l3DXu0DFH3MK6UthVK7A8wCM/6ZhiXOHikQAtkI56RTf1Iuz900e
+          ogq6ZeFVbg9HK/ECAwEAAaNTMFEwHQYDVR0OBBYEFLa6+SzUyWOduGmshIIgxYIi
+          mP31MB8GA1UdIwQYMBaAFLa6+SzUyWOduGmshIIgxYIimP31MA8GA1UdEwEB/wQF
+          MAMBAf8wDQYJKoZIhvcNAQELBQADggGBAJvQEg4We8TIi2bSLvsllOVoTlEoycwH
+          NdJa9D8lEYsOyoUoFoYvsKEtBR9a6AFYotyFFH1k3Lj5Qc+eq0K0mxInW70e571s
+          0DasANoJM8m8tbjWcQtdixp/lYlMBMFcud4YbHPllDnjUm6K9aTTPQBnXk19fjwY
+          5kTOHZaC+GI2t+YJMN8+UkaK+VJJP6vi6akRAlKKZF0FJnIq/A+7sb3+flpT8pZA
+          LrGNQvboN0m+MnP3/RrcJnZEiw7FYt8tBp/d5zr09M9yIM8+J8uq2pmKfWwELJo9
+          iWCv8dA1X60T6aBjc7LXzkFYpwCmy6K+iltsrwFU9p0Y+AL68z4G+TETU6fZEnbp
+          z98T+dcgOItGLh6xqPyrfQhX2Ip7j7eV+xVfeAN1Trocm9X4auyj+Y0q5VwRGnpZ
+          6ls3t2c5umuWorptpap+em1Ne7Lw3YoSpBMvPZFDIe57k7k0seF6P/5pICKDYO1V
+          POsPEdrZkisd5HfBB+4FhzsY+ySCLPzOTg==
+          -----END CERTIFICATE-----
+          CERT
+          openssl cms -encrypt -binary -aes256 -in scores.json -out ../scores.cms -outform DER recipient.pem
+          rm scores.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: holdout-${{ matrix.version }}
+          path: scores.cms
