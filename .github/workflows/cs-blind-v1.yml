@@ -1,0 +1,25 @@
+name: CS blind model review
+on:
+  push:
+    branches: [cs-blind-v1-judge]
+    paths: ['.github/workflows/cs-blind-v1.yml']
+permissions:
+  contents: read
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Score frozen samples
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          if [ -z "$OPENAI_API_KEY" ]; then echo "::error::DataLens-AI requires repository secret OPENAI_API_KEY"; exit 1; fi
+          python eval/cs-blind-v1/judge.py
+          openssl cms -encrypt -binary -aes256 -in scores.json -out scores.cms -outform DER eval/cs-blind-v1/recipient.pem
+          rm scores.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sealed-model-review
+          path: scores.cms
