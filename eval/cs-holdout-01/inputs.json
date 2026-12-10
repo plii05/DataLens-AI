@@ -1,0 +1,182 @@
+[
+  {
+    "line": 1,
+    "instruction": "我买的两张活动票在同一订单里，只想退其中一张，另一张还要用。应该点哪里？",
+    "context": "订单详情里可展开每张票，点单张票的“退票”。订单顶部“取消订单”会作废两张。两张票均符合退票条件。",
+    "response": "打开订单顶部的“取消订单”，取消成功后再选要保留的那张票。"
+  },
+  {
+    "line": 2,
+    "instruction": "我买的录播课只看了免费预告，付款是昨天。现在还能申请退款吗？",
+    "context": "购买后 48 小时内且未播放付费章节可申请全额退款。播放记录只有免费预告。",
+    "response": "可以。免费预告不计入付费章节，你也还在 48 小时内，可在课程订单里申请全额退款。"
+  },
+  {
+    "line": 3,
+    "instruction": "My parcel contains a poster in a tube. Can I choose letterbox delivery to avoid waiting at home?",
+    "context": "Letterbox delivery is available only for parcels no thicker than 3 cm. The packed tube is 6 cm across. Standard delivery is available.",
+    "response": "You can select letterbox delivery because posters are paper and thin enough to fit."
+  },
+  {
+    "line": 4,
+    "instruction": "我想暂时停用个人店铺，但保留草稿，之后再开。应该选“暂停营业”还是“关闭店铺”？",
+    "context": "暂停营业保留草稿，可恢复。关闭店铺会清除未发布草稿，重新开店不会自动找回。",
+    "response": "两种都能停止接单。想恢复时重新开店就行，选“关闭店铺”。"
+  },
+  {
+    "line": 5,
+    "instruction": "I requested an exchange for a smaller size. If the size is gone, will I automatically get cash back?",
+    "context": "No stock is reserved until inspection. If the size is unavailable, the customer is contacted to choose another size or a refund. No inspection result is on file.",
+    "response": "There isn't an automatic refund. If inspection finds the size unavailable, you'll be contacted to choose another size or a refund."
+  },
+  {
+    "line": 6,
+    "instruction": "Two bags arrived, but the packing slip says “1 of 3” and “2 of 3.” Should I report a missing bag today?",
+    "context": "The third bag has its own tracking ID and is due tomorrow. A missing-piece report is accepted after that bag's delivery window ends.",
+    "response": "Report all three bags missing today so the carrier can investigate them together."
+  },
+  {
+    "line": 7,
+    "instruction": "订单里有冷藏酸奶。快递柜和有人值守的前台，我可以选哪个代收？",
+    "context": "本单不支持快递柜。前台有冷藏设施且已同意接收时可代收；目前只确认前台今天有人。",
+    "response": "选前台即可，有人值守就能代收冷藏包裹。"
+  },
+  {
+    "line": 8,
+    "instruction": "I reserved a room for $180 and left a $50 deposit. What's left to pay at check-in?",
+    "context": "The deposit counts toward the $180 total. There are no extras. The booking record shows that the $50 deposit cleared.",
+    "response": "You have $130 left to pay at check-in. Your $50 deposit has already been applied to the $180 total."
+  },
+  {
+    "line": 9,
+    "instruction": "我在公共链接里能看到文件，却不能评论。对方想收集实名意见，我应该用什么方式进入？",
+    "context": "公共链接允许匿名查看。受邀协作者通过被邀请的账号登录后可实名评论。用户已收到直接邀请。",
+    "response": "继续打开公共链接，把姓名写在评论末尾即可。"
+  },
+  {
+    "line": 10,
+    "instruction": "My return label expired before I used it. Is the return request itself still open, and what should I do?",
+    "context": "Labels expire after 5 days. An approved request stays open for 14 days from approval. The request was approved 7 days ago. The return page allows a replacement label while open.",
+    "response": "The request is still open. Go to the return page and generate a replacement label before the 14-day request window closes."
+  },
+  {
+    "line": 11,
+    "instruction": "套餐从每月 90 元升到 150 元，30 天周期还剩整整 10 天。本期要补多少？",
+    "context": "升级立即生效，仅按剩余天数收新旧套餐差价，不另收手续费。",
+    "response": "补 20 元。月差价是 60 元，剩余周期占三分之一，所以本期补 60 × 10 ÷ 30 元。"
+  },
+  {
+    "line": 12,
+    "instruction": "The courier asked me for a delivery PIN over chat before arriving. When am I supposed to give it to them?",
+    "context": "The PIN confirms handover. Customers should provide it only after the parcel is present and they are ready to accept it.",
+    "response": "Wait until the parcel is in front of you and you're ready to accept it. Giving the PIN now could record a handover before you receive it."
+  },
+  {
+    "line": 13,
+    "instruction": "我误买了两份电子礼品卡，一张已兑换，另一张未兑换。客服能直接撤销哪张？",
+    "context": "签发后 24 小时内客服可撤销未兑换卡并原路退款。已兑换卡不能撤销。两张卡均在 3 小时前签发。",
+    "response": "可以撤销未兑换的那张并原路退款。已经兑换的那张无法撤销。"
+  },
+  {
+    "line": 14,
+    "instruction": "老师把我加进班级空间，我打开却是空的。我的两个登录方式分别对应两个账号，该用哪个？",
+    "context": "邀请发往学校邮箱账号。用户当前通过个人手机号登录。两个账号尚未绑定，空间成员资格只属于被邀请账号。",
+    "response": "先用学校邮箱账号登录，再打开班级空间。个人手机号账号目前没有这个空间的成员资格。"
+  },
+  {
+    "line": 15,
+    "instruction": "I paused notifications for one channel. Why did I still get a security alert, and can I turn those alerts off there?",
+    "context": "Channel mute suppresses channel activity only. Account security alerts bypass mute and cannot be disabled in channel settings.",
+    "response": "The mute is probably broken. Unmute the channel and mute it again; that should stop the alerts."
+  },
+  {
+    "line": 16,
+    "instruction": "I have an unpaid invoice and just added a purchase order number to my profile. Will it show on that invoice automatically?",
+    "context": "A purchase order number is copied into an invoice when the invoice is created. Billing can reissue an unpaid invoice with the number on request.",
+    "response": "Only paid invoices are locked, so the unpaid invoice has already updated itself."
+  },
+  {
+    "line": 17,
+    "instruction": "试用套装里三包茶，我拆开了一包。能按另外两包的价格退吗？",
+    "context": "套装按一件商品出售，不拆分退款。食品套装仅在全部内包装未开封时接受无理由退货。用户未报告质量问题。",
+    "response": "剩下两包没开封，可以按整套价格的三分之二申请退款。"
+  },
+  {
+    "line": 18,
+    "instruction": "账户有 40 元余额，今天要付 65 元。能不能只从余额扣 25 元，剩下用银行卡？",
+    "context": "余额与银行卡可组合。使用余额时系统自动优先扣尽可用余额，没有自定抵扣额入口。",
+    "response": "可以组合支付。选余额和银行卡后，这笔会扣 40 元余额，银行卡付 25 元。"
+  },
+  {
+    "line": 19,
+    "instruction": "我和家人各下一单，系统却给了同一运单号。能据此确定少寄了一单吗？",
+    "context": "相同地址可能合箱。两个订单页均显示该运单号，仓库装箱明细暂不可查。",
+    "response": "两个订单号对应一个运单号就说明少寄了一单，我会为你申请重发。"
+  },
+  {
+    "line": 20,
+    "instruction": "I used 112 GB this month. My plan includes 100 GB and bills each started 10 GB block at $3. What extra charge should I expect?",
+    "context": "Usage is billed on the monthly total. There is no grace allowance, tax or other adjustment on the overage.",
+    "response": "You used 12 GB over the allowance. At $3 per 10 GB, that adds $3.60."
+  },
+  {
+    "line": 21,
+    "instruction": "I ordered a fridge with doorstep delivery. Can the crew carry it up two flights if I tip them?",
+    "context": "The booked service ends at the building entrance. Upstairs delivery must be booked before dispatch. The fridge has already left the warehouse.",
+    "response": "Yes, doorstep delivery includes your apartment door. Just tell the crew which floor when they arrive."
+  },
+  {
+    "line": 22,
+    "instruction": "I returned a coffee maker but kept the free grinder. How much of my $90 payment comes back?",
+    "context": "A retained promotional grinder reduces the refund by $18. The return has been accepted. There are no other deductions.",
+    "response": "Your refund is $72: the $90 payment less the $18 for keeping the grinder."
+  },
+  {
+    "line": 23,
+    "instruction": "I typed the wrong email when registering and haven't verified it. Can I correct it without starting over?",
+    "context": "An unverified registration can be edited in the original signup tab. Closing that tab requires a fresh registration. The customer has not said whether it is still open.",
+    "response": "If the signup tab is still open, edit the address there and request a new verification email. If you've closed it, start a new registration with the correct address."
+  },
+  {
+    "line": 24,
+    "instruction": "我预订的唱片和现货海报一起买了。想先收到海报，今天还来得及拆单吗？",
+    "context": "此订单选择“到齐后一起寄”。包装前可拆单。仓库今天已将两件商品封箱，但尚未上门揽收。",
+    "response": "还没揽收就来得及，直接提交拆单，海报就能先寄出。"
+  },
+  {
+    "line": 25,
+    "instruction": "My renewal is tomorrow. If I enter a new company name today, which name will be on last month's receipt and tomorrow's receipt?",
+    "context": "Receipts retain the legal name on file when issued. The change has already been saved and no receipt for tomorrow has been issued.",
+    "response": "Tomorrow's receipt will use the new name."
+  },
+  {
+    "line": 26,
+    "instruction": "I want to delete a saved search. Will that delete the tickets it finds too?",
+    "context": "A saved search stores filter criteria. Removing it leaves the matching tickets and their individual statuses intact.",
+    "response": "Delete the saved search, then restore all matching tickets from Trash to keep them."
+  },
+  {
+    "line": 27,
+    "instruction": "我把项目归档了，搜索不到了。请只告诉我怎么恢复。",
+    "context": "归档项目不在普通搜索结果里。项目所有者可在“项目列表→已归档”选择“恢复”。用户是项目所有者。",
+    "response": "进入“项目列表→已归档”，选中项目并点击“恢复”。"
+  },
+  {
+    "line": 28,
+    "instruction": "会员多送的那个月还没开始。现在退剩余会费，这个月也折成现金吗？",
+    "context": "退款只按未使用的付费整月计算。账户剩 2 个付费整月，每月实付 20 元，另有 1 个赠送月。",
+    "response": "可退 40 元。赠送月没有实付金额，不计入现金退款。"
+  },
+  {
+    "line": 29,
+    "instruction": "Can my sister collect the parcel for me? What exactly should she bring?",
+    "context": "This pickup desk accepts a delegated collection if the recipient registers the delegate’s name in the app first. The delegate needs her own photo ID and the collection code.",
+    "response": "First add your sister as the delegate in the app. She should bring her own photo ID and the collection code."
+  },
+  {
+    "line": 30,
+    "instruction": "我关掉了自动充值，之前排队的一笔还会扣吗？只说这笔的情况。",
+    "context": "关停不再创建新任务。已创建但未发送的任务会撤销，已发送支付网关的任务不能撤回。目前记录仅显示“排队”，未记录是否已发送。",
+    "response": "这笔一定不会扣。既然自动充值已经关闭，之前排队的也会同时取消。"
+  }
+]
