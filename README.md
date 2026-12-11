@@ -6,8 +6,6 @@ DataLens AI 用于训练数据选型与交付验收。默认采购案例中，�
 
 [打开 GitHub Pages 采购案例](https://plii05.github.io/DataLens-AI/) · [案例数据与验证口径](docs/demo.md) · [V3 评审选型与实测结果](docs/judge-calibration.md) · [中文项目案例](docs/case-study.zh-CN.md)
 
-> 合并到 `main` 后，在仓库 **Settings → Pages → Build and deployment** 将 Source 设为 **GitHub Actions**，站点才会首次发布。启用前仍可使用[原托管演示](https://datalens-ai-workbench-k8m4.bushyolive1024.chatgpt.site)。建议在仓库 About 中把 Homepage 设为 Pages 地址，并添加 topics：`llm`、`training-data`、`data-quality`、`procurement`、`evaluation`、`fastapi`。
-
 ## 先跑一遍采购决策
 
 | 候选 | 输入数据 | 可以验证的决策 |
@@ -85,6 +83,12 @@ python -m datalens experiment
 ```
 
 网页使用原生 JavaScript 模块，无前端构建依赖。托管工作台在浏览器中处理文件并将任务保存到该浏览器的 IndexedDB。更换设备、浏览器或清除站点数据会影响这些记录。可在运行档案中导出报告。浏览器版与本机 SQLite 工作区独立。也可先运行 `python -m datalens.package`，再执行 `python -m http.server 8000 --directory dist` 来体验纯前端模式。
+
+## 部署到 GitHub Pages
+
+在仓库的 **Settings → Pages → Build and deployment** 下，将 **Source** 设为 **GitHub Actions**。也可访问[备用演示](https://datalens-ai-workbench-k8m4.bushyolive1024.chatgpt.site)。
+
+仓库 About 的 Homepage 可填写 `https://plii05.github.io/DataLens-AI/`，建议主题为 `llm`、`training-data`、`data-quality`、`procurement`、`evaluation`、`fastapi`。
 
 ## 其他复现实例
 
