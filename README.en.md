@@ -4,7 +4,7 @@
 
 DataLens AI is a workbench for training-data selection and delivery acceptance. In the default procurement case, the cheapest supplier has 70% of usable records already present in inventory. The workspace puts historical overlap, evaluation leakage, post-remediation net-new yield, and quotes side by side so a team can decide which batches to buy.
 
-[Open the hosted procurement demo](https://plii05.github.io/DataLens-AI/) · [Case data and acceptance criteria](docs/demo.md)
+[Open the hosted procurement demo](https://plii05.github.io/DataLens-AI/) · [Case data and acceptance criteria](docs/demo.md) · [V3 judge holdout results (Chinese)](docs/judge-calibration.md)
 
 > After the first merge to `main`, enable **Settings → Pages → Build and deployment → Source: GitHub Actions**. Until that Pages site is live, the previous hosted demo remains at [chatgpt.site](https://datalens-ai-workbench-k8m4.bushyolive1024.chatgpt.site).
 
