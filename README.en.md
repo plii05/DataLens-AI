@@ -6,8 +6,6 @@ DataLens AI is a workbench for training-data selection and delivery acceptance. 
 
 [Open the hosted procurement demo](https://plii05.github.io/DataLens-AI/) · [Case data and acceptance criteria](docs/demo.md) · [V3 judge holdout results (Chinese)](docs/judge-calibration.md) · [Project case study (中文)](docs/case-study.zh-CN.md)
 
-> After the first merge to `main`, enable **Settings → Pages → Build and deployment → Source: GitHub Actions**. Until that Pages site is live, the previous hosted demo remains at [chatgpt.site](https://datalens-ai-workbench-k8m4.bushyolive1024.chatgpt.site).
-
 ## Walk the procurement decision
 
 | Candidate | Input | Decision you can verify |
@@ -83,6 +81,10 @@ python -m datalens experiment
 ```
 
 Pure frontend mode: `python -m http.server 8000 --directory dist`. Hosted browser state is IndexedDB-only and does not sync with the local SQLite workspace.
+
+## Deploy to GitHub Pages
+
+In the repository settings, open **Pages → Build and deployment** and select **GitHub Actions** as the source. An [alternative hosted demo](https://datalens-ai-workbench-k8m4.bushyolive1024.chatgpt.site) is also available.
 
 ## Import contract
 
