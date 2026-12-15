@@ -20,7 +20,7 @@ const english = {
   '：该版本没有这条记录。': ': no such row in this version.',
   '未发现验收问题': 'No acceptance issue flagged',
   '复杂度': 'Complexity',
-  '例如：查看 Batch-B #1，或查询 A 的评测重合记录': 'Try Batch-B #1, or ask about benchmark overlaps in A',
+  '例如：查看 Batch-B #3，或查询 A 的评测重合记录': 'Try Batch-B #3, or ask about benchmark overlaps in A',
   "样例预览": "Sample preview",
   "打开采购案例": "Open procurement demo",
   "英文客服数据采购": "English support data procurement",
@@ -80,8 +80,8 @@ const english = {
   "交付验收": "Delivery acceptance",
   "训练数据选型": "Training data selection",
   "候选版本": "Candidates",
-  "去重可用样本": "Usable samples",
-  "各候选独立计数": "Counted per candidate",
+  "批内去重后": "Unique within batches",
+  "含待整改批次": "Includes blocked batches",
   "合格候选": "Eligible candidates",
   "符合当前验收要求": "Meets all requirements",
   "评测重合记录": "Benchmark overlaps",
@@ -330,9 +330,9 @@ const english = {
   "近重复": "Near duplicate",
   "不同": "Distinct",
   "导出决策报告": "Export decision report",
-  " 个候选。报告包含任务标准、数据版本、排序依据、证据缺口和当前组合。": " candidates. Includes task criteria, dataset versions, ranking evidence, gaps, and the current mix.",
+  " 个候选。报告包含验收标准、版本、问题行号与组合结算，省略历史库样本和评测题原文。": " candidates. Includes rules, versions, issue lines and costs. Inventory rows and benchmark text are omitted.",
   "Markdown 报告": "Markdown report",
-  "JSON 完整证据": "Full evidence JSON",
+  "JSON 决策证据": "Decision evidence JSON",
   " · 决策报告": " · Decision report",
   "## 验收标准": "## Acceptance criteria",
   "模式：": "Workflow: ",
@@ -470,7 +470,7 @@ export function setPreference(key, value) {
   if (key === 'language' && ['en','zh-CN'].includes(value)) root.lang = value;
   else if (key === 'theme' && ['light','dark'].includes(value)) {
     root.dataset.theme = value;
-    document.querySelector('meta[name="theme-color"]').content = value === 'dark' ? '#070a10' : '#f9fbfe';
+    document.querySelector('meta[name="theme-color"]').content = value === 'dark' ? '#041012' : '#f7fcfc';
   } else return;
   try { localStorage.setItem('datalens.appearance.' + key, value); } catch { /* Preferences still apply for the session. */ }
 }

@@ -80,7 +80,13 @@ export function delta(oldD,oldR,newD,newR){
 export function cleanRows(d,t){const set=new Set(t.benchmarks.map(norm).filter(Boolean));return d.rows.filter(r=>!set.has(norm(r.instruction)));}
 export function ordered(results){const n={pass:0,review:1,block:2};return [...results].sort((a,b)=>n[a.status]-n[b.status]||b.score-a.score||a.key.localeCompare(b.key));}
 export function report(task,datasets,rs){
- return {schema:1,task,candidates:ordered(rs).map(r=>{const d=datasets.find(x=>x.id===r.id);return {key:d.key,name:d.name,version:d.version,source:d.source,scope:d.scope,claimed:d.claimed,license:d.license,review:d.review,stages:r.stages,status:r.status,score:r.score,counts:r.counts,complexityCounts:r.complexityCounts,excluded:r.excluded,hitPrompts:r.hitPrompts,failures:r.failures,deviations:r.deviations,unknown:r.unknown,issues:r.issues};})};
+ // Decision evidence can be shared without bundling the inventory or benchmark prompts.
+ const {benchmarks,procurement,...criteria}=task;
+ const history=procurement?.history;
+ const summary={...criteria,benchmark_count:benchmarks.length,
+   procurement:{currency:procurement?.currency??null,
+     history:history?{id:history.id,version:history.version??1,row_count:history.rows.length}:null}};
+ return {schema:2,task:summary,candidates:ordered(rs).map(r=>{const d=datasets.find(x=>x.id===r.id);return {key:d.key,name:d.name,version:d.version,source:d.source,scope:d.scope,claimed:d.claimed,license:d.license,review:d.review,stages:r.stages,status:r.status,score:r.score,counts:r.counts,complexityCounts:r.complexityCounts,excluded:r.excluded,hitPrompts:r.hitPrompts,failures:r.failures,deviations:r.deviations,unknown:r.unknown,issues:r.issues.map(i=>({...i,id:maskText(i.id)}))};})};
 }
 export function recommend(datasets,results,task){
   const chosen=[],eligible=ordered(results).filter(r=>r.status==='pass').map(r=>r.id);

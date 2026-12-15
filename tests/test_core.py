@@ -61,6 +61,25 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(put(state,1).status_code,409)
         self.assertEqual(put(original,1).status_code,200)
         self.assertEqual(self.client.get('/api/workspace').json()['workspace']['revision'],2)
+    def test_quote_snapshot_and_legacy_run(self):
+        state=self.workspace()
+        first=state['runs'][0]
+        put=lambda n:self.client.put('/api/workspace',json={'workspace':state,'expected':n})
+        self.assertEqual(put(0).status_code,200)
+        item=self.dataset['datasets'][0]
+        batch=dict(id=item['id'],key=item['key'],version=item['version'],net_new=3,overlap=0,
+                   amount=18,quote=dict(mode='package',price=18))
+        snapshot=dict(batches=[batch],currency='USD',net_new=3,owned=0,total_cost=18,cost_per_net_new=6,
+                      remaining_gaps=dict(first['task']['goals']))
+        state['revision']=2
+        state['runs'].append(dict(first,n=2,selection=[first['ids'][1]],purchase=snapshot))
+        self.assertEqual(put(1).status_code,422)
+        state['runs'][1]['selection']=[item['id']]
+        self.assertEqual(put(1).status_code,200)
+        runs=self.client.get('/api/workspace').json()['workspace']['runs']
+        self.assertNotIn('purchase',runs[0])
+        self.assertEqual(runs[1]['purchase'],snapshot)
+
     def test_invalid_input(self):
         self.dataset['task']['goals']['refund']=0
         self.assertEqual(self.client.post('/api/evaluate',json=self.dataset).status_code,422)

@@ -1,10 +1,18 @@
 # DataLens AI
 
-[English](README.en.md)
+[English](README.en.md) · [在线工作台](https://plii05.github.io/DataLens-AI/) · [下载项目源码](https://plii05.github.io/DataLens-AI/downloads/datalens-ai.zip) · [更新记录](CHANGELOG.md)
 
-DataLens AI 用于训练数据选型与交付验收。默认采购案例中，最便宜的供应商有 70% 的可用记录与已有库存重复。工作台把历史重合、评测泄漏、整改后的真实增量和报价放在一起，供团队决定应该购买哪些批次。
+[![CI](https://github.com/plii05/DataLens-AI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/plii05/DataLens-AI/actions/workflows/ci.yml) [![GitHub Pages](https://github.com/plii05/DataLens-AI/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/plii05/DataLens-AI/actions/workflows/pages.yml)
 
-[打开 GitHub Pages 采购案例](https://plii05.github.io/DataLens-AI/) · [案例数据与验证口径](docs/demo.md) · [V3 评审选型与实测结果](docs/judge-calibration.md) · [中文项目案例](docs/case-study.zh-CN.md)
+DataLens AI 帮助训练数据采购团队验收供应商交付、比较每条新增样本的成本，并导出可追溯的训练集。
+
+**报价最低的批次，值得先买吗？** 在内置的客服数据模拟案例里，A 报价 20 美元，交付 20 条。扣掉 14 条已有库存，再移除 3 条评测题，整改复检后每条新增成本为 **6.67 美元**。B 的整包价为 44 美元，脱敏复检后每条新增只要 **5.50 美元**。
+
+[比较 B 的两种报价](https://plii05.github.io/DataLens-AI/?tour=pricing#procurement) · [查看脱敏证据](https://plii05.github.io/DataLens-AI/?tour=evidence#qa) · [直接试算预算并导出](https://plii05.github.io/DataLens-AI/?tour=sandbox#mix)
+
+以上三个链接使用临时案例，关闭页面后不会覆盖自己的任务。默认工作台保留当前浏览器的操作记录。复现案例无需模型密钥。
+
+![决策总览按批次展示库存重合、评测命中和预计净新增成本](docs/images/overview-zh.png)
 
 ## 先跑一遍采购决策
 
@@ -14,9 +22,39 @@ DataLens AI 用于训练数据选型与交付验收。默认采购案例中，�
 | Batch-B · Route Desk | 44 美元购入 8 条物流记录，其中 1 条含示例电话 | 从总览打开该批次的深度质检，预览脱敏差异并保存新版本。复检通过后，可填补 10 条物流缺口中的 8 条。 |
 | Batch-C · Account Escalations | 90 美元购入 6 条账户升级处理样本 | 初始版本符合验收要求，可补齐剩余 6 条账户缺口。可与整改后的 A、B 一起比较边际成本。 |
 
-新工作区默认载入此案例。已有工作区可在「决策总览」点击「打开采购案例」追加一次运行，旧版本可在运行档案中查看。在「组合补数」切换预算或采购目标可重算组合。全部整改通过、报价不变时，覆盖所有目标的最低总价是 154 美元。
+已有工作区可在「决策总览」点击「打开采购案例」追加一次运行，旧版本仍可在运行档案中查看。首页区分原始交付与整改预测，正式采购需通过复检。
 
-首页的三条演示导览分别打开 B 批次的阶梯报价、第 1 条记录的证据侧栏，以及已完成示例整改的预算沙盘。导览使用临时演示数据，可返回原工作台继续自己的任务。
+## 加多少预算才值得换方案？
+
+以下结果使用默认场景权重、整改后的 A 和 B、原始 C，以及三批的整包报价。加权覆盖率按各场景的达标比例计算，每项最高计 100%。目标与覆盖均包含历史库。
+
+| 预算上限（美元） | 建议组合 | 预计支出（美元） | 净新增 | 加权覆盖率 | 仍缺样本 |
+|---:|---|---:|---:|---:|---|
+| 0 | 仅库存 | 0 | 0 | 44.4% | 物流 10、账单 1、账户 6 |
+| 44 | B | 44 | 8 | 68.9% | 物流 2、账单 1、账户 6 |
+| 90 | A+B | 64 | 11 | 78.6% | 账户 6 |
+| 134 | B+C | 134 | 14 | 90.3% | 物流 2、账单 1 |
+| 154 | A+B+C | 154 | 17 | 100% | 无 |
+
+从 90 美元上调至 134 美元，采购清单会把 A 换成 C。团队可以补齐账户场景，同时需要接受物流和账单重新出现缺口。若所有场景都必须达标，选择「以最低成本补齐全部目标」即可复算 154 美元的方案。
+
+![预算沙盘同时显示当前采购组合、下一次覆盖提升所需预算和分批结算](docs/images/simulator-zh.png)
+
+[案例数据与复现步骤](docs/demo.md) · [场景权重与求解边界](docs/solver.md) · [项目案例与评审结果](docs/case-study.zh-CN.md) · [模型留出集评测](docs/judge-calibration.md)
+
+## 从采购决策核对到实际交付
+
+1. 在「组合补数」应用推荐组合或手动选择批次。保存组合后，报价、加入顺序与净新增量随运行记录保留。后续修改报价需要重新保存才能更新结算。
+2. 对照报告预览、Markdown 和 JSON 的当前组合。决策报告不附历史库样本与评测题全文。单独导出的合并数据和训练包包含样本正文，请按数据授权范围分享。
+3. 选择 ChatML、ShareGPT 或 Alpaca，调整场景权重和验证集比例。页面会重算过滤、采样后的条数和场景缺口。默认示例全覆盖组合导出 **28 条训练样本和 3 条验证样本**。
+
+在解压后的项目根目录运行以下命令，用实际下载路径替换示例路径。校验工具仅使用 Python 标准库。
+
+```bash
+python -m datalens verify ~/Downloads/DataLens-1-ChatML.zip
+```
+
+校验器核对 5 份文件的 SHA-256、行号与来源版本、结算金额、场景计数和跨集合的重复指令。校验失败返回非零退出码。校验值可检测文件变动，不能证明供应商身份或原始标注真实。[文件说明与限制](docs/provenance.md)
 
 ## 从交付报价到训练集
 
@@ -86,9 +124,7 @@ python -m datalens experiment
 
 ## 部署到 GitHub Pages
 
-在仓库的 **Settings → Pages → Build and deployment** 下，将 **Source** 设为 **GitHub Actions**。也可访问[备用演示](https://datalens-ai-workbench-k8m4.bushyolive1024.chatgpt.site)。
-
-仓库 About 的 Homepage 可填写 `https://plii05.github.io/DataLens-AI/`，建议主题为 `llm`、`training-data`、`data-quality`、`procurement`、`evaluation`、`fastapi`。
+在 **Settings → Pages → Build and deployment** 将来源设为 **GitHub Actions**。主分支更新后，发布流程构建源码包，运行浏览器回归测试，通过后发布工作台。[当前部署版本](https://plii05.github.io/DataLens-AI/revision.txt) 记录对应的 Git 提交。另保留[早期演示链接](https://datalens-ai-workbench-k8m4.bushyolive1024.chatgpt.site)，新版功能以 GitHub Pages 为准。
 
 ## 其他复现实例
 
@@ -127,7 +163,11 @@ python scripts/seed.py
 python -m datalens experiment > dist/data/experiment.json
 python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests
-node --test tests/*.test.mjs
+npm test
+python -m pip install playwright==1.62.0
+python -m playwright install --only-shell chromium
+python -m datalens.package
+python tests/browser_e2e.py
 ```
 
 测试需要 Node.js 22 或更高版本，包含浏览器与 Python 两套实现的全部样例指标和逐行问题对照。FastAPI 接口说明在本机服务的 `/docs`。标准化输入格式见 `dist/data/demo.json`，API 接收相同结构。项目提供浏览器模块、Python 决策引擎、FastAPI、SQLite，以及合成数据和生成脚本。

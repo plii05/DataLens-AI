@@ -81,9 +81,9 @@ export function numericValue(raw, max = Infinity) {
   return Number.isFinite(value) && value >= 0 && value <= max ? value : null;
 }
 
-export function assessOffer(result, price, budget, minYield) {
+export function assessOffer(result, price, budget, minYield, netNew=result.valid.length) {
   const usable = result.valid.length;
-  const unit = price == null || !usable ? null : price / usable;
+  const unit = price == null || !netNew ? null : price / netNew;
   const yieldRate = ratio(usable, result.stages[0]);
   let decision;
   if (result.status === 'block') decision = 'reject';
@@ -148,24 +148,16 @@ function decisionResults(d, r, extra) {
   const packagePrice=priceOf(d,purchaseTask,purchaseVersions);
   const full=d.scope==='full';
   const amount=full ? settlementAmount(terms,extra) : null;
-  const isIncrement=termsFor(d,purchaseTask,purchaseVersions).mode==='increment';
-  const denominator=isIncrement ? extra : r.valid.length;
   const target=numericValue(session.budget);
   const minYield=numericValue(session.minYield,100);
-  const assessment=assessOffer(r,amount,target,minYield);
-  let decision=assessment.decision;
-  if (isIncrement && r.status==='pass') {
-    if (amount==null || !denominator || target==null || minYield==null) decision='review';
-    else if (amount/denominator>target || 100*assessment.yieldRate<minYield) decision='negotiate';
-    else decision='buy';
-  }
+  const {decision}=assessOffer(r,amount,target,minYield,extra??null);
   return {
     packageUnit: money(full && packagePrice!=null && r.stages[0] ? packagePrice/r.stages[0] : null),
     usableUnit:money(full && amount!=null && r.valid.length ? amount/r.valid.length : null),
     added: extra==null ? '—' : number(extra),
     amount:money(amount),
     incremental:money(extra>0 && amount!=null ? amount/extra : null),
-    verdict:offerLabel(decision)
+    verdict:extra===0 && r.status==='pass' && full?t('无新增，暂不采购','No gain · skip'):offerLabel(decision)
   };
 }
 
@@ -205,10 +197,10 @@ function settings() {
   const historyOption = history ? '<option value="'+esc(history.id)+'" '+(history.id===reference?'selected':'')+'>'+esc(history.name)+'</option>' : '';
   const options = historyOption + datasets.map(d=>'<option value="'+esc(d.id)+'" '+(reference===d.id?'selected':'')+'>'+esc(d.name)+' · v'+Number(d.version)+'</option>').join('');
   return '<div class="proc-settings">'+
-    field(t('可接受的每条成本上限','Unit cost ceiling'),offerInput('budget',session.budget))+
+    field(t('每条净新增成本上限','Net-new unit cost ceiling'),offerInput('budget',session.budget))+
     field(t('最低有效率（%）','Minimum usable yield (%)'),offerInput('minYield',session.minYield,100))+
     field(t('对照批次（计算新增成本）','Reference batch for incremental cost'),'<select data-p-reference><option value="">'+t('选择对照批次','Choose a reference')+'</option><option value="'+EMPTY_REFERENCE+'" '+(reference===EMPTY_REFERENCE?'selected':'')+'>'+t('从零采购（没有历史数据）','Start from zero (no owned records)')+'</option>'+options+'</select>')+
-    '</div><p class="note">'+t('所有报价使用同一币种。议价时，整包方案按可用样本计算每条成本，按增量结算的方案按净新增样本计算。','Use one currency. For the unit cost ceiling, divide the package price by usable records, or the incremental payment by net-new records.')+'</p>';
+    '</div><p class="note">'+t('两种结算方式都按净新增单价判断。未选对照或没有新增时不推荐采购。需整改批次仅展示原始交付的试算值，整改预测见决策总览。','Both quotes use cost per net-new row. No recommendation without a reference and a positive gain. Blocked batches show original delivery estimates. See the overview for cleanup projections.')+'</p>';
 }
 
 export function procurementPage(ds, rs, mode, task={}, versions={}) {

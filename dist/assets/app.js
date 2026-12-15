@@ -1,6 +1,7 @@
-import {tour, tourLinks, tourNext, demoWorkspace} from './demo-tour.js';
+import {tour, tourNext, demoWorkspace} from './demo-tour.js';
 import {explicitRecords,supportingRecords,citationLink,recordEvidence} from './record-evidence.js';
 import {supplierFeedbackPane,downloadSupplierFeedback,supplierHistoryPane,supplierRiskNotice,supplierInput,supplierName} from './supplier.js';
+import {appliedReceipt,purchaseReceipt,receiptLines,receiptPane} from './purchase-audit.js';
 import {trainingPanel} from './training-export.js';
 import {complexityGoalFields,readComplexityGoals} from './complexity-form.js';
 import {solverPane, updateSandbox, semanticTable, decisionSummary, proposedMix} from './mix-solver.js';
@@ -17,6 +18,7 @@ import {parseFile,mapRows} from './import.js';
 import {loadState,saveState,storageLabel} from './store.js';
 import {icon,esc,btn,mark,badge,pane,empty,intent,date,runName,table,td,download,csv,keyname,gapChart} from './ui.js';
 const $=s=>document.querySelector(s), root=$('#root'), modal=$('#modal');
+let useSavedPrices=true;
 let state,run,ds,rs,archive=null,menu=false,busy=false,query='',statusFilter='',issueKey='',issueType='overlap',issuePage=0,mix=[],mixAt='',qa=[],qaAt='',focusRestore=null,toastTimer;
 const nav=[['overview',"决策总览",'dashboard'],['compare',"候选对比",'compare'],['issues',"问题与复检",'audit'],['mix',"组合补数",'mix'],['qa',"证据问答",'chat'],['runs',"运行档案",'history'],['quality','深度质检','audit'],['procurement','采购对比','chart'],['models','模型评估','flask']];
 const subtitles={quality:'检查原始记录，预览清洗结果并按版本复检。',procurement:'比较批次的质量、覆盖和单位成本。',models:'评估回答质量，探索语义主题，按覆盖缺口生成草稿。',overview:"查看当前任务的筛选结果、质量证据与候选决策。",compare:"在同一套标准下比较每个数据版本，查看证据和评分依据。",issues:"定位到原始记录，保留交付版本，再按原标准复检。",mix:"按选择顺序合并合格候选，计算独立贡献与剩余缺口。",qa:"根据当前运行的实测指标与记录，查询每项结论的依据。",runs:"查看历史任务、候选版本与当时使用的验收标准。"};
@@ -31,7 +33,7 @@ const dataAttr=id=>'data-id="'+esc(id)+'"';
 const buttonD=(txt,act,id,ic='',cl='link')=>btn(txt,act,ic,cl,dataAttr(id));
 const actPage=(txt,page)=>'<a class="link btn" href="#'+page+'">'+esc(txt)+'</a>';
 const stageNames=["交付记录","字段完整","语言符合","去重可用"];
-function compute(){run=state.runs.find(r=>r.n===archive)||state.runs.at(-1);ds=run.ids.map(id=>state.versions[id]);rs=ds.map(d=>{const result=analyze(d,run.task);return {...result,failures:result.failures.map(evidenceLabel),unknown:result.unknown.map(evidenceLabel),issues:result.issues.map(issue=>({...issue,detail:evidenceLabel(issue.detail)}))};});if(mixAt!==run.n){mix=run.selection?[...run.selection]:ordered(rs).filter(r=>r.status==='pass').slice(0,1).map(r=>r.id);mixAt=run.n;}if(qaAt!==run.n){qa=[];qaAt=run.n;}}
+function compute(){run=state.runs.find(r=>r.n===archive)||state.runs.at(-1);ds=run.ids.map(id=>state.versions[id]);rs=ds.map(d=>{const result=analyze(d,run.task);return {...result,failures:result.failures.map(evidenceLabel),unknown:result.unknown.map(evidenceLabel),issues:result.issues.map(issue=>({...issue,detail:evidenceLabel(issue.detail)}))};});if(mixAt!==run.n){useSavedPrices=true;mix=run.selection?[...run.selection]:ordered(rs).filter(r=>r.status==='pass').slice(0,1).map(r=>r.id);mixAt=run.n;}if(qaAt!==run.n){qa=[];qaAt=run.n;}}
 function appendRun(next,task,ids,reason,selection=null){const n=(next.runs.at(-1)?.n||0)+1;next.runs.push({n,at:new Date().toISOString(),reason,task,ids,selection});next.revision=n;}
 async function commit(task,ids,reason,version,selection=null){
   if(busy)return;busy=true;
@@ -41,7 +43,10 @@ async function commit(task,ids,reason,version,selection=null){
       if(Object.hasOwn(next.versions,dataset.id)) throw Error(tr('版本编号冲突'));
       next.versions[dataset.id]=dataset;
     }
-    appendRun(next,task,ids,reason,selection);if(!tour)await saveState(next,state.revision);state=next;archive=null;compute();close();render();toast(eventLabel(reason)+' · '+runName(run));}
+    appendRun(next,task,ids,reason,selection);
+    if(selection)next.runs.at(-1).purchase=purchaseReceipt(ds,rs,selection,task,state.versions);
+    if(!tour)await saveState(next,state.revision);
+    state=next;archive=null;compute();close();render();toast(eventLabel(reason)+' · '+runName(run));}
   catch(e){toast(e.message);throw e;}finally{busy=false;}
 }
 async function procurementDemo() {
@@ -101,7 +106,6 @@ function render(){
     </div><div class="topright"><span class="sync-text" title="${tr(tour?'仅用于本次演示':storageLabel+'已保存')}">${icon('disk')}${tr(tour?'演示工作区':storageLabel)}</span>${preferenceControls()}</div></header>
     <main class="main" id="content" tabindex="-1"><div class="pagehead"><div><h1>${title}</h1><p class="desc">${tr(subtitles[page])}</p></div><div class="actions">${controls}</div></div>
     ${archive?'<div class="callout">'+tr('历史快照 · ')+runName(run)+' · '+esc(date(run.at))+'</div><br>':''}
-    ${page==='overview'?tourLinks():''}
     <div id="view" class="layout-main"></div>${tourNext()}</main></div></div>`;
   view();
 }
@@ -146,11 +150,11 @@ function overview(){
    <p><strong>${tr('需要覆盖的场景')}</strong> · ${esc(intents)}</p>
    <div class="tags"><span>${tr(run.task.mode==='acceptance'?'交付验收':'训练数据选型')}</span><span>${esc(run.task.language.toUpperCase())}</span><span class="mono">${runName(run)}</span></div>
    </div>${candidateSummary(decisionCounts)}</section>`;
- const kpis=[[tr("去重可用样本"),fmt(stages[3]),tr("各候选独立计数"),'stack'],[tr("合格候选"),pass+' / '+rs.length,tr("符合当前验收要求"),'audit'],[tr("评测重合记录"),fmt(bad),tr("去重后命中指定评测集"),'issue'],[tr("目标意图"),Object.keys(run.task.goals).length,tr("按类别设置覆盖目标"),'target']];
+ const kpis=[[tr("批内去重后"),fmt(stages[3]),tr("含待整改批次"),'stack'],[tr("合格候选"),pass+' / '+rs.length,tr("符合当前验收要求"),'audit'],[tr("评测重合记录"),fmt(bad),tr("去重后命中指定评测集"),'issue'],[tr("目标意图"),Object.keys(run.task.goals).length,tr("按类别设置覆盖目标"),'target']];
  const kpi='<div class="kpis">'+kpis.map(([l,n,s,i])=>'<section class="kpi"><span class="ico-box">'+icon(i)+'</span><span class="label">'+l+'</span><b>'+n+'</b><small>'+s+'</small></section>').join('')+'</div>';
  const row=(r,txt)=>r?'<div class="dec-row">'+mark(r.key)+'<div><b>'+esc(dsBy(r.id).name)+'</b><p>'+esc(txt)+'</p></div>'+buttonD(tr("证据"),'detail',r.id)+'</div>':'';
  const f='<div class="funnel">'+stages.map((n,i)=>'<button data-act="stage" data-stage="'+i+("\" title=\""+tr("查看该阶段记录")+"\"><span>")+tr(stageNames[i])+'</span><span class="track"><i style="width:'+(100*n/Math.max(stages[0],1))+'%;--bar:'+['var(--funnel-1)','var(--funnel-2)','var(--funnel-3)','var(--funnel-4)'][i]+'"></i></span><span class="mono">'+fmt(n)+'</span></button>').join('')+("</div><p class=\"note\">"+tr("点击阶段可查看记录。评测重合在去重后单独判定。")+"</p>");
- return hero+kpi+procurementScenarioSummary(run.task,ds,rs)+'<div class="grid2">'+pane(tr("可用样本漏斗"),'funnel',f)+pane(tr("决策摘要"),'flag',(row(top,tr("合格候选中覆盖得分最高"))+row(risk,risk?.failures[0])+row(wait,wait?.unknown[0]))||empty(tr("暂无候选")))+'</div>'+pane(tr("候选数据集"),'stack',candidateTable(ds),actPage(tr("完整对比"),'compare'));
+ return hero+kpi+procurementScenarioSummary(run.task,ds,rs,state.versions)+'<div class="grid2">'+pane(tr("可用样本漏斗"),'funnel',f)+pane(tr("决策摘要"),'flag',(row(top,tr("合格候选中覆盖得分最高"))+row(risk,risk?.failures[0])+row(wait,wait?.unknown[0]))||empty(tr("暂无候选")))+'</div>'+pane(tr("候选数据集"),'stack',candidateTable(ds),actPage(tr("完整对比"),'compare'));
 }
 function candidateTable(list){return list.length?table([tr("候选版本"),tr("交付记录"),tr("可用样本"),tr("覆盖得分"),tr("决策"),''],list.map(d=>{const r=rBy(d.id);return td('<div class="name">'+keyname(d)+'</div>','<span class="mono">'+fmt(d.rows.length)+'</span>','<span class="mono">'+fmt(r.valid.length)+'</span>','<span class="mono">'+r.score+' / 100</span>',badge(r.status,run.task.mode),buttonD(tr("查看"),'detail',d.id));})):empty(tr("没有符合筛选条件的候选。"));}
 function compare(){return pane(tr("候选版本对比"),'compare',("<div class=\"filters\"><input id=\"search\" aria-label=\""+tr("按候选名或编号搜索")+"\" placeholder=\""+tr("按名称或编号搜索")+"\" value=\"")+esc(query)+("\"><select id=\"status-filter\" aria-label=\""+tr("决策状态")+"\">")+option('',tr("所有状态"),statusFilter)+Object.entries(statuses).map(([v,l])=>option(v,tr(l),statusFilter)).join('')+'</select></div><div id="compare-table">'+filteredTable()+("</div><p class=\"note\">"+tr("先筛出符合验收要求的批次，再按场景覆盖得分排序。得分按各场景的达标比例和权重计算。")+"</p>"),'<div class="actions">'+btn(tr("离线实验"),'experiments','flask')+btn(tr("导出报告"),'report','download')+'</div>')+
@@ -176,9 +180,10 @@ function issues(){
 }
 const sign=n=>n>0?'+'+n:String(n);
 function pager(p,n,a){return '<div class="pager">'+btn(tr("上一页"),a,'','',('data-page="'+(p-1)+'" ')+(p===0?'disabled':''))+'<small>'+ (p+1)+' / '+n+'</small>'+btn(tr("下一页"),a,'','',('data-page="'+(p+1)+'" ')+(p>=n-1?'disabled':''))+'</div>';}
-function mixView(){const p=portfolio(mix,ds,rs,run.task),elig=rs.filter(r=>r.status==='pass');
- return solverPane(ds,rs,run,mix,state.versions,!!archive,tour==='sandbox')+pane(tr("组合中的候选"),'mix',("<p class=\"sub\">"+tr("按加入顺序计算新增唯一内容。再次点击可移除候选。")+"</p><div class=\"chips\" style=\"margin-top:12px\">")+(elig.map(r=>buttonD((mix.includes(r.id)?(mix.indexOf(r.id)+1)+' · ':'')+r.key+' '+dsBy(r.id).name,'mix-toggle',r.id,'','toggle '+(mix.includes(r.id)?'on':''))).join('')||empty(tr("当前没有合格候选。")))+'</div>'+(!archive?'<div class="mix-footer">'+btn(tr("推荐组合"),'recommend-mix','target')+btn(tr("保存组合到档案"),'save-mix','history','',''+(!mix.length?'disabled':''))+("<small>"+tr("保留当前顺序和补采依据。")+"</small></div>"):''))+'<div class="grid2">'+pane(tr("新增贡献"),'stack',p.steps.length?'<div class="flow">'+p.steps.map(x=>'<div class="dec-row">'+mark(x.key)+("<div><b>"+tr("新增 "))+fmt(x.added)+(tr(" 条唯一内容")+"</b><p>"+tr("与已选内容重复 "))+fmt(x.overlap)+(tr(" 条")+"</p><p>")+Object.entries(x.byIntent).map(([k,n])=>esc(intent(k))+' '+fmt(n)).join(' · ')+'</p></div></div>').join('')+("</div><p class=\"note\">"+tr("组合合计 "))+fmt(p.total)+(tr(" 条唯一内容。")+"</p>"):empty(tr("选择一个合格候选，开始计算组合。")))+pane(tr("目标覆盖与补采缺口"),'target',gapChart(p.counts,run.task)+("<p class=\"note\">"+tr("仍需补采 "))+fmt(Object.values(p.gaps).reduce((a,b)=>a+b,0))+(tr(" 条目标意图记录。")+"</p>"),btn(tr("导出补采 CSV"),'gapcsv','download') + (mix.length ? btn(tr('导出组合与血缘'),'merged-export','download') : ''))+'</div>'+syntheticPanel(ds,rs,mix,run.task)+trainingPanel(ds,rs,mix,run);}
-function qaView(){return pane(tr("运行证据助手"),'chat',("<div class=\"callout\">"+tr("本地规则问答 · 回答引用本次运行中的候选版本、指标和记录。")+"</div>")+(modelAvailable?'<label class="checks" style="margin-top:12px"><input type="checkbox" id="model-mode" '+(modelEnabled?'checked':'')+(">"+tr("使用已配置的模型理解问题（发送问题及候选名称）")+"</label>"):'')+'<div class="chips" style="margin:15px 0">'+[tr("B 为什么没有入选？"),tr("推荐哪个候选？"),tr("还缺哪些意图？"),tr("C 的证据齐全吗？")].map((q,i)=>btn(q,'ask-example','','chip','data-i="'+i+'"')).join('')+("</div><form id=\"ask\" class=\"form\"><label class=\"field\">"+tr("查询本次运行")+"<input name=\"question\" placeholder=\""+tr("例如：查看 Batch-B #1，或查询 A 的评测重合记录")+"\" maxlength=\"300\" required></label><div>")+btn(tr("查询证据"),'submit-ask','search','primary')+'</div></form>'+qa.map(evidenceAnswer).map(x=>'<div class="qa"><h3>'+esc(x.q)+'</h3><p>'+esc(x.answer)+'</p><div class="actions">'+(x.id?buttonD(tr("查看候选证据"),'detail',x.id)+(rBy(x.id).excluded.overlap?btn(tr("定位重合记录"),'qa-overlap','','link',dataAttr(x.id)):''):(x.citations.length?'':actPage(tr("查看组合分析"),'mix')))+'<span class="runid">'+runName(run)+'</span></div>'+ (x.citations.length?'<div class="chips">'+x.citations.map(ref=>citationLink(dsBy(ref.id),ref.line)).join('')+'</div>':'')+'</div>').join(''));}
+function currentReceipt(){return useSavedPrices ? appliedReceipt(ds,rs,mix,run,state.versions) : purchaseReceipt(ds,rs,mix,run.task,state.versions);}
+function mixView(){const receipt=currentReceipt(),p=portfolio(mix,ds,rs,run.task),elig=rs.filter(r=>r.status==='pass');
+ return solverPane(ds,rs,run,mix,state.versions,!!archive,tour==='sandbox')+pane(tr("组合中的候选"),'mix',("<p class=\"sub\">"+tr("按加入顺序计算新增唯一内容。再次点击可移除候选。")+"</p><div class=\"chips\" style=\"margin-top:12px\">")+(elig.map(r=>buttonD((mix.includes(r.id)?(mix.indexOf(r.id)+1)+' · ':'')+r.key+' '+dsBy(r.id).name,'mix-toggle',r.id,'','toggle '+(mix.includes(r.id)?'on':''))).join('')||empty(tr("当前没有合格候选。")))+'</div>'+(!archive?'<div class="mix-footer">'+btn(tr("推荐组合"),'recommend-mix','target')+btn(tr("保存组合到档案"),'save-mix','history','',''+(!mix.length?'disabled':''))+btn(tr('导出决策报告'),'report','download')+("<small>"+tr("保留当前顺序和补采依据。")+"</small></div>"):''))+'<div class="grid2">'+pane(tr("新增贡献"),'stack',p.steps.length?'<div class="flow">'+p.steps.map(x=>'<div class="dec-row">'+mark(x.key)+("<div><b>"+tr("新增 "))+fmt(x.added)+(tr(" 条唯一内容")+"</b><p>"+tr("与已选内容重复 "))+fmt(x.overlap)+(tr(" 条")+"</p><p>")+Object.entries(x.byIntent).map(([k,n])=>esc(intent(k))+' '+fmt(n)).join(' · ')+'</p></div></div>').join('')+("</div><p class=\"note\">"+tr("组合合计 "))+fmt(p.total)+(tr(" 条唯一内容。")+"</p>"):empty(tr("选择一个合格候选，开始计算组合。")))+pane(tr("目标覆盖与补采缺口"),'target',gapChart(p.counts,run.task)+("<p class=\"note\">"+tr("仍需补采 "))+fmt(Object.values(p.gaps).reduce((a,b)=>a+b,0))+(tr(" 条目标意图记录。")+"</p>"),btn(tr("导出补采 CSV"),'gapcsv','download') + (mix.length ? btn(tr('导出组合与血缘'),'merged-export','download') : ''))+'</div>'+receiptPane(receipt,run)+syntheticPanel(ds,rs,mix,run.task)+trainingPanel(ds,rs,mix,run,receipt);}
+function qaView(){return pane(tr("运行证据助手"),'chat',("<div class=\"callout\">"+tr("本地规则问答 · 回答引用本次运行中的候选版本、指标和记录。")+"</div>")+(modelAvailable?'<label class="checks" style="margin-top:12px"><input type="checkbox" id="model-mode" '+(modelEnabled?'checked':'')+(">"+tr("使用已配置的模型理解问题（发送问题及候选名称）")+"</label>"):'')+'<div class="chips" style="margin:15px 0">'+[tr("B 为什么没有入选？"),tr("推荐哪个候选？"),tr("还缺哪些意图？"),tr("C 的证据齐全吗？")].map((q,i)=>btn(q,'ask-example','','chip','data-i="'+i+'"')).join('')+("</div><form id=\"ask\" class=\"form\"><label class=\"field\">"+tr("查询本次运行")+"<input name=\"question\" placeholder=\""+tr("例如：查看 Batch-B #3，或查询 A 的评测重合记录")+"\" maxlength=\"300\" required></label><div>")+btn(tr("查询证据"),'submit-ask','search','primary')+'</div></form>'+qa.map(evidenceAnswer).map(x=>'<div class="qa"><h3>'+esc(x.q)+'</h3><p>'+esc(x.answer)+'</p><div class="actions">'+(x.id?buttonD(tr("查看候选证据"),'detail',x.id)+(rBy(x.id).excluded.overlap?btn(tr("定位重合记录"),'qa-overlap','','link',dataAttr(x.id)):''):(x.citations.length?'':actPage(tr("查看组合分析"),'mix')))+'<span class="runid">'+runName(run)+'</span></div>'+ (x.citations.length?'<div class="chips">'+x.citations.map(ref=>citationLink(dsBy(ref.id),ref.line)).join('')+'</div>':'')+'</div>').join(''));}
 async function answer(q,exampleIndex=null){
  const n=run.n;
  let model=null,modelNote='';
@@ -253,7 +258,7 @@ function replaceId(d,v){return run.ids.map(id=>id===d.id?v.id:id);}
 function evidenceForm(id){const d=dsBy(id);dialog(tr("补充证据 · ")+d.name,'<form class="form" id="evidence-form" '+dataAttr(id)+'>'+field(tr("来源声明"),input('source',d.source,'required maxlength="300"'))+field(tr("授权说明"),input('license',d.license,'maxlength="500"'))+field(tr("人工核实记录"),("<textarea name=\"review\" rows=\"4\" maxlength=\"2000\" required placeholder=\""+tr("填写核实人、材料编号与核实结论")+"\">")+esc(d.review)+'</textarea>')+("<p class=\"sub\">"+tr("保存为新版本。更换交付范围需要重新导入文件。")+"</p>")+end(tr("保存证据并复检"))+'</form>');}
 function fixForm(id){
  const d=dsBy(id),rows=cleanRows(d,run.task),v=nextVersion(d,{rows,claimed:rows.length,note:'移除评测重合指令',review:d.review}),r=analyze(v,run.task),diff=delta(d,rBy(id),v,r);
- dialog(tr("生成整改版本 · ")+d.name,("<div class=\"form\"><div class=\"callout\">"+tr("将移除 "))+(d.rows.length-rows.length)+tr(" 条命中评测指令的原始记录，并保存为 v")+v.version+(tr("。原始交付可在运行档案中查看。")+"</div>")+table([tr("复检指标"),tr("当前"),tr("整改后")],[td(tr("去重可用样本"),fmt(rBy(id).valid.length),fmt(r.valid.length)),td(tr("重合记录"),rBy(id).excluded.overlap,r.excluded.overlap),td(tr("决策"),badge(rBy(id).status,run.task.mode),badge(r.status,run.task.mode))])+("<p class=\"sub\">"+tr("覆盖变化："))+Object.entries(diff.cover).map(([k,n])=>esc(intent(k))+' '+sign(n)).join(tr("，"))+'</p><div class="end">'+btn(tr("取消"),'close')+buttonD(tr("保存并复检"),'apply-fix',id,'check','primary')+'</div></div>');
+ dialog(tr("生成整改版本 · ")+d.name,("<div class=\"form\"><div class=\"callout\">"+tr("将移除 "))+(d.rows.length-rows.length)+tr(" 条命中评测指令的原始记录，并保存为 v")+v.version+(tr("。原始交付可在运行档案中查看。")+"</div>")+table([tr("复检指标"),tr("当前"),tr("整改后")],[td(tr("批内去重后"),fmt(rBy(id).valid.length),fmt(r.valid.length)),td(tr("重合记录"),rBy(id).excluded.overlap,r.excluded.overlap),td(tr("决策"),badge(rBy(id).status,run.task.mode),badge(r.status,run.task.mode))])+("<p class=\"sub\">"+tr("覆盖变化："))+Object.entries(diff.cover).map(([k,n])=>esc(intent(k))+' '+sign(n)).join(tr("，"))+'</p><div class="end">'+btn(tr("取消"),'close')+buttonD(tr("保存并复检"),'apply-fix',id,'check','primary')+'</div></div>');
 }
 function samples(id){const d=dsBy(id);rowsCtx={title:d.name+tr(" · 原始记录"),list:d.rows.map((_,i)=>[d,i]),page:0};rowsDialog();}
 function stage(i){
@@ -285,11 +290,11 @@ async function experimentsDialog(){
  dialog(tr("离线检索与近重复实验"),("<div class=\"form\"><p class=\"sub\">"+tr("固定合成评测集 · "))+x.queryCount+tr(" 个留出查询、")+n.pairs.length+(tr(" 对标注指令。可在源码中复跑。")+"</p>")+table([tr("检索策略"),tr("首位命中率"),tr("平均倒数排名")],Object.entries(x.ranking).map(([k,v])=>td(models[k],hit(v.top1),v.mrr)))+("<h3>"+tr("未排到首位的查询")+"</h3>")+misses.map(q=>'<p class="code">'+esc(q.query)+tr(" · 目标 ")+esc(q.target)+tr(" · 首位 ")+esc(q.top||tr("无匹配"))+'</p>').join('')+("<h3>"+tr("近重复检测")+"</h3><p class=\"sub\">"+tr("字符序列相似度阈值 "))+n.threshold+tr("，精确率 ")+hit(n.precision)+tr("，召回率 ")+hit(n.recall)+(tr("。此实验仅提示人工复核。")+"</p>")+table([tr("句对"),tr("实测"),tr("标注")],n.pairs.filter(p=>p.predicted!==p.truth).map(p=>td(esc(p.left)+'<br>'+esc(p.right),p.predicted?tr("近重复"):tr("不同"),p.truth?tr("近重复"):tr("不同"))))+'</div>');
 }
 const examples=["B 为什么没有入选？","推荐哪个候选？","还缺哪些意图？","C 的证据齐全吗？"];
-function reportDialog(){const summary=decisionSummary(run,ds,rs,state.versions);dialog(tr("导出决策报告"),'<div class="form"><div class="callout">'+summary.map(line=>'<p>'+esc(line)+'</p>').join('')+'</div><p class="sub">'+runName(run)+' · '+esc(taskLabel(run.task))+' · '+ds.length+(tr(" 个候选。报告包含任务标准、数据版本、排序依据、证据缺口和当前组合。")+"</p><div class=\"actions\">")+btn(tr("Markdown 报告"),'md','file','primary')+btn(tr("JSON 完整证据"),'json','download')+'</div></div>');}
-function getReport(){return {...report(run.task,ds,rs),run:runName(run),time:run.at,reason:eventLabel(run.reason),portfolio:portfolio(mix,ds,rs,run.task)};}
+function reportDialog(){const summary=decisionSummary(run,ds,rs,currentReceipt());dialog(tr("导出决策报告"),'<div class="form"><div class="callout">'+summary.map(line=>'<p>'+esc(line)+'</p>').join('')+'</div><p class="sub">'+runName(run)+' · '+esc(taskLabel(run.task))+' · '+ds.length+(tr(" 个候选。报告包含验收标准、版本、问题行号与组合结算，省略历史库样本和评测题原文。")+"</p><div class=\"actions\">")+btn(tr("Markdown 报告"),'md','file','primary')+btn(tr("JSON 决策证据"),'json','download')+'</div></div>');}
+function getReport(){return {...report(run.task,ds,rs),run:runName(run),time:run.at,reason:eventLabel(run.reason),purchase:currentReceipt(),portfolio:portfolio(mix,ds,rs,run.task)};}
 function mdReport(){const rpt=getReport(),t=run.task,lines=['# '+taskLabel(t)+tr(" · 决策报告"),'',rpt.run+' · '+date(run.at),'',tr("## 验收标准"),'', tr("模式：")+(t.mode==='selection'?tr("选型"):tr("验收"))+tr("；语言：")+t.language+tr("；最低可用样本：")+t.minRows+tr("；重合上限：")+t.maxOverlap+(t.maxPiiRows == null ? '' : ' · '+tr('最多允许多少条样本含敏感信息')+' '+t.maxPiiRows)+tr("；全量要求：")+(t.full?tr("是"):tr("否"))+tr("；授权要求：")+(t.license?tr("是"):tr("否"))+tr("。"),'', tr("指定评测指令 ")+t.benchmarks.length+tr(" 条。覆盖目标与权重：")+Object.entries(t.goals).map(([k,v])=>intent(k)+' '+v+tr("（权重 ")+t.weights[k]+tr("）")).join(tr("、"))+tr("。"),''];
  for(const c of rpt.candidates){lines.push('## '+c.key+' · '+c.name+' v'+c.version,'',tr(statuses[c.status])+tr(" · 覆盖得分 ")+c.score+'/100','', tr("来源声明：")+(ds.find(d=>d.key===c.key)?.synthetic?tr(c.source):c.source)+tr("；范围：")+c.scope+tr("；声明 ")+c.claimed+tr(" 条；授权：")+((ds.find(d=>d.key===c.key)?.synthetic?tr(c.license):c.license)||tr("待补充"))+tr("。"),tr("系统实测：")+c.stages.map((v,i)=>tr(stageNames[i])+' '+v).join(' → ')+tr("。重合指令 ")+c.hitPrompts+tr(" 条，涉及 ")+c.excluded.overlap+tr(" 条可用记录。"),tr("判断依据：")+([...c.failures,...c.unknown].join(tr("。"))||tr("符合当前验收要求"))+tr("。"),tr("人工核实：")+(c.review||tr("未提供"))+tr("。"),'');}
- lines.push(tr("## 当前组合与补采"),'',rpt.portfolio.steps.map(s=>s.key+tr(" 新增 ")+s.added+tr(" 条，跨候选重复 ")+s.overlap+tr(" 条")).join(tr("；"))||tr("尚未选择组合"),'',Object.entries(rpt.portfolio.gaps).map(([k,v])=>intent(k)+tr(" 缺 ")+v+tr(" 条")).join(tr("、"))+tr("。"));return lines.join('\n');}
+ lines.push(tr("## 当前组合与补采"),'',...receiptLines(rpt.purchase),'',rpt.portfolio.steps.map(s=>s.key+tr(" 新增 ")+s.added+tr(" 条，跨候选重复 ")+s.overlap+tr(" 条")).join(tr("；"))||tr("尚未选择组合"),'',Object.entries(rpt.portfolio.gaps).map(([k,v])=>intent(k)+tr(" 缺 ")+v+tr(" 条")).join(tr("、"))+tr("。"));return lines.join('\n');}
 function highlightTour(target,focus=target){
  if(!target)return;
  document.querySelectorAll('.tour-highlight').forEach(el=>el.classList.remove('tour-highlight'));
@@ -303,7 +308,9 @@ async function enterTour(){
    const editor=[...document.querySelectorAll('[data-p-id]')].find(el=>el.dataset.pId===b.id);
    highlightTour(editor,editor?.querySelector('[data-p-mode]'));
  } else if(tour==='evidence' && route()==='qa'){
-   await answer('Batch-B #1');
+   const hit=rBy(b.id).issues.find(issue=>issue.kind==='pii');
+   if(!hit)return;
+   await answer('Batch-B #'+hit.line);
    const citation=document.querySelector('.qa [data-act="record-evidence"]');
    citation?.click();
    if(modal.open)highlightTour(modal.querySelector('.evidence-body'),modal.querySelector('header button'));
@@ -383,23 +390,27 @@ document.addEventListener('click',async e=>{
  case 'inspect-quality':if(d){inspectQualityBatch(d.id);go('quality');}break;
  case 'open-procurement-demo':await openProcurementDemo();break;
  case 'add-goal':$('#goals').insertAdjacentHTML('beforeend',goalRow());break;case 'remove-goal':b.closest('.goal-row').remove();break;case 'experiments':await experimentsDialog();break;
+ case 'next-budget':{
+   const input=$('#solver-budget');
+   input.value=b.dataset.budget;updateSandbox(input);input.focus({preventScroll:true});break;
+ }
  case 'tour-export':{
    if(!tour || route()!=='mix')break;
-   mix=proposedMix()||[];view();
+   useSavedPrices=false;mix=proposedMix()||[];view();
    const selector=$('[data-training-format]');
    selector.value='ChatML';selector.dispatchEvent(new Event('input',{bubbles:true}));
    highlightTour($('[data-training-panel]'),$('[data-download-training]'));
    break;
  }
- case 'use-solver':{const ids=proposedMix();if(ids&&!archive){mix=ids;view();}break;}
- case 'recommend-mix':mix=recommend(ds,rs,run.task);view();toast(tr("已按加权缺口计算推荐顺序，可保存到档案"));break;case 'save-mix':if(!archive&&mix.length)await commit(run.task,run.ids,'保存组合 '+mix.map(id=>dsBy(id).key).join(' + '),null,[...mix]);break;
+ case 'use-solver':{const ids=proposedMix();if(ids&&!archive){useSavedPrices=false;mix=ids;view();}break;}
+ case 'recommend-mix':useSavedPrices=false;mix=recommend(ds,rs,run.task);view();toast(tr("已按加权缺口计算推荐顺序，可保存到档案"));break;case 'save-mix':if(!archive&&mix.length)await commit(run.task,run.ids,'保存组合 '+mix.map(id=>dsBy(id).key).join(' + '),null,[...mix]);break;
  case 'export-rows':{const r=rBy(id);download(d.key+'-v'+d.version+'-'+r.status+'-deduplicated.jsonl',r.valid.map(i=>JSON.stringify(d.rows[i])).join('\n')+'\n','application/x-ndjson');break;}
  case 'reload':location.reload();break;case 'close':close();break;case 'menu':menu=!menu;render();break;case 'latest':archive=null;compute();go('overview');break;
  case 'task':if(!archive)taskForm();break;case 'import':if(!archive)importForm();break;case 'detail':detail(id);break;case 'evidence':if(!archive)evidenceForm(id);break;case 'samples':samples(id);break;
  case 'sample-back':rowsDialog();break;case 'stage':stage(Number(b.dataset.stage));break;case 'spage':rowsCtx.page=+b.dataset.page;rowsDialog();break;case 'row':rowDialog(id,+b.dataset.line,b.dataset.back);break;
  case 'qa-overlap':issueKey=d.key;issueType='overlap';issuePage=0;go('issues');break;case 'inspect':issueKey=d.key;issueType='';issuePage=0;go('issues');break;case 'ipage':issuePage=+b.dataset.page;view();break;
  case 'fix':if(!archive)fixForm(id);break;case 'apply-fix':{if(archive)break;const rows=cleanRows(d,run.task);const v=nextVersion(d,{rows,claimed:d.scope==='full'?rows.length:d.claimed,note:'移除评测重合指令'});await commit(run.task,replaceId(d,v),'整改复检 '+d.key+' v'+v.version,v);break;}
- case 'mix-toggle':mix=mix.includes(id)?mix.filter(i=>i!==id):[...mix,id];view();break;
+ case 'mix-toggle':useSavedPrices=false;mix=mix.includes(id)?mix.filter(i=>i!==id):[...mix,id];view();break;
  case 'archive':archive=+b.dataset.n;compute();go('overview');break;case 'report':reportDialog();break;
  case 'md':download(runName(run)+tr("-决策报告.md"),mdReport());close();break;case 'json':download(runName(run)+tr("-证据.json"),JSON.stringify(getReport(),null,2),'application/json');close();break;
  case 'gapcsv':{const p=portfolio(mix,ds,rs,run.task);download(runName(run)+tr("-补采需求.csv"),csv([[tr("运行"),tr("组合"),tr("意图"),tr("覆盖目标"),tr("已覆盖"),tr("仍需补采")],...Object.entries(p.gaps).map(([k,n])=>[runName(run),p.steps.map(x=>x.key).join('+'),k,run.task.goals[k],p.counts[k]||0,n])]),'text/csv;charset=utf-8');break;}
@@ -471,7 +482,7 @@ document.addEventListener('quality-clean', async event => {
 });
 function exportMerged() {
   const merged = mixLineage(ds,rs,mix,run.task,true);
-  const snapshot = {run:run.n,ruleVersion:'mix/2.0',selection:[...mix],task:run.task,syntheticWarningPercent:synthThreshold(),...merged};
+  const snapshot = {run:run.n,ruleVersion:'mix/2.0',selection:[...mix],task:run.task,purchase:currentReceipt(),syntheticWarningPercent:synthThreshold(),...merged};
   download(runName(run)+'-merged.json',JSON.stringify(snapshot,null,2),'application/json');
 }
 document.addEventListener('mix-vectors-ready',()=>{

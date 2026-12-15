@@ -68,6 +68,24 @@ class Payload(BaseModel):
     def check_ids(self):
         if len({d.id for d in self.datasets})!=len(self.datasets): raise ValueError('重复的版本 ID')
         return self
+class PurchaseBatch(BaseModel):
+    id: str
+    key: str
+    version: int=Field(ge=1)
+    net_new: int=Field(ge=0)
+    overlap: int=Field(ge=0)
+    quote: dict | None
+    amount: float | None=Field(ge=0,allow_inf_nan=False)
+
+class Purchase(BaseModel):
+    currency: str | None
+    batches: list[PurchaseBatch]
+    net_new: int=Field(ge=0)
+    owned: int=Field(ge=0)
+    total_cost: float | None=Field(ge=0,allow_inf_nan=False)
+    cost_per_net_new: float | None=Field(ge=0,allow_inf_nan=False)
+    remaining_gaps: dict[str,Annotated[int,Field(ge=0)]]
+
 class Run(BaseModel):
     n: int=Field(ge=1)
     at: str
@@ -75,6 +93,7 @@ class Run(BaseModel):
     task: Task
     ids: list[str]
     selection: list[str]|None=None
+    purchase: Purchase|None=None
 class Workspace(BaseModel):
     revision: int=Field(ge=1)
     versions: dict[str,Dataset]
@@ -85,6 +104,15 @@ class Workspace(BaseModel):
         for k,d in self.versions.items():
             if k!=d.id or (d.parent and d.parent not in self.versions): raise ValueError('候选版本引用无效')
         for r in self.runs:
+            if r.purchase is not None:
+                batches = r.purchase.batches
+                if (not r.selection or len(r.selection)!=len(set(r.selection)) or
+                    [b.id for b in batches]!=r.selection or
+                    any(b.id not in self.versions or b.version!=self.versions[b.id].version or
+                        b.key!=self.versions[b.id].key for b in batches) or
+                    sum(b.net_new for b in batches)!=r.purchase.net_new or
+                    set(r.purchase.remaining_gaps)!=set(r.task.goals)):
+                    raise ValueError('采购明细与组合不一致')
             if r.selection and any(v not in r.ids for v in r.selection): raise ValueError('组合引用无效')
             if any(v not in self.versions for v in r.ids) or len({self.versions[v].key for v in r.ids})!=len(r.ids): raise ValueError('运行中的候选引用无效')
         return self
@@ -92,7 +120,7 @@ class Write(BaseModel):
     expected: int=Field(ge=0)
     workspace: Workspace
 
-app=FastAPI(title='DataLens AI',version='1.0.0')
+app=FastAPI(title='DataLens AI',version='1.1.0')
 def db():
     path=Path(os.environ.get('DATALENS_DB',str(Path.home()/'.datalens-ai'/'workspace.sqlite3')))
     path.parent.mkdir(parents=True,exist_ok=True)
@@ -115,6 +143,9 @@ def put_workspace(data:Write,request:Request):
     if data.workspace.revision!=data.expected+1: raise HTTPException(409,'Revision mismatch')
     body=data.workspace.model_dump()
     for run in body['runs']:
+        # Keep pre-snapshot runs byte-for-byte comparable in the immutable history check.
+        if run.get('purchase') is None:
+            run.pop('purchase', None)
         for field in ('maxPiiRows','procurement','complexityMin'):
             if run['task'].get(field) is None: run['task'].pop(field, None)
     for dataset in body['versions'].values():

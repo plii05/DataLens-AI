@@ -63,3 +63,20 @@ test('training manifest matches the rows actually exported, including unknown or
   assert.equal(m.export_filters.filter_flagged_rows,false);
   assert.ok(files['manifest.json'] && files['lineage.jsonl']);
 });
+test('zero sampling weight cannot make a prompt with synthetic siblings validation-safe',()=>{
+  const sibling=item('ＯＲＤＥＲ   lost','dropped',2);
+  sibling.row.is_synthetic=true;
+  const pool=trainingPool([sibling,item('order lost'),item('single','refund',3)]);
+  const split=trainingSplit(pool,{weights:{dropped:0},validationPercent:50});
+  assert.equal(split.eligibleGroups,1);
+  assert.deepEqual(split.val.map(x=>x.row.instruction),['single']);
+  assert.throws(()=>trainingSplit(pool,{seed:2**32}));
+});
+test('disabling flag filtering never puts benchmark, PII or oversized groups in validation',()=>{
+  const bad=item('private');bad.row.response='a@example.org';
+  const entries=[bad,item('benchmark'),item('unknown','__review__'),item('safe')];
+  const split=trainingSplit(trainingPool(entries,{benchmarks:['BENCHMARK']},false),{validationPercent:50});
+  assert.deepEqual(split.val.map(x=>x.row.instruction),['safe']);
+  const many=[item('x'),item('x'),item('x'),bad];
+  assert.equal(trainingSplit(trainingPool(many,{},false)).val.length,0);
+});

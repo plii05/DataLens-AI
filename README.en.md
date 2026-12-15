@@ -1,10 +1,18 @@
 # DataLens AI
 
-[简体中文](README.md)
+[简体中文](README.md) · [Open workbench](https://plii05.github.io/DataLens-AI/) · [Download source](https://plii05.github.io/DataLens-AI/downloads/datalens-ai.zip) · [Changelog](CHANGELOG.md)
 
-DataLens AI is a workbench for training-data selection and delivery acceptance. In the default procurement case, the cheapest supplier has 70% of usable records already present in inventory. The workspace puts historical overlap, evaluation leakage, post-remediation net-new yield, and quotes side by side so a team can decide which batches to buy.
+[![CI](https://github.com/plii05/DataLens-AI/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/plii05/DataLens-AI/actions/workflows/ci.yml) [![GitHub Pages](https://github.com/plii05/DataLens-AI/actions/workflows/pages.yml/badge.svg?branch=main)](https://github.com/plii05/DataLens-AI/actions/workflows/pages.yml)
 
-[Open the hosted procurement demo](https://plii05.github.io/DataLens-AI/) · [Case data and acceptance criteria](docs/demo.md) · [V3 judge holdout results (Chinese)](docs/judge-calibration.md) · [Project case study (中文)](docs/case-study.zh-CN.md)
+DataLens AI helps teams review supplier deliveries, compare the cost of each new training example, and export datasets with row-level provenance.
+
+**Which offer buys more usable data?** In the fictional support case, A costs $20 for 20 rows. Fourteen rows are already in inventory and three match evaluation prompts. That leaves three new examples at **$6.67 each** after rechecking. B costs $44 for eight new examples, or **$5.50 each** after masking and rechecking.
+
+[Compare B’s quotes](https://plii05.github.io/DataLens-AI/?tour=pricing#procurement) · [Inspect the masked record](https://plii05.github.io/DataLens-AI/?tour=evidence#qa) · [Try the budget simulator and export](https://plii05.github.io/DataLens-AI/?tour=sandbox#mix)
+
+These links use temporary data and leave the regular workspace untouched. The examples run without model credentials. Select English in the top bar to switch languages.
+
+![Inventory overlap, screening flags and projected cost per new row](docs/images/overview-en.png)
 
 ## Walk the procurement decision
 
@@ -14,9 +22,39 @@ DataLens AI is a workbench for training-data selection and delivery acceptance. 
 | Batch-B · Route Desk | $44 for 8 logistics rows; 1 contains a sample phone | Open deep QA from the overview, preview masking, save a new version. After it passes, it can fill 8 of 10 logistics gaps. |
 | Batch-C · Account Escalations | $90 for 6 account-escalation samples | The first version already passes. It can cover the remaining 6 account gaps and be compared on marginal cost with remediated A and B. |
 
-New workspaces load this case by default. Existing workspaces can append one run from **Decision overview → Open procurement case**. Switch budget or purchase goals under **Mix fill** to recompute. When every remediation passes and quotes are unchanged, the lowest total that covers all goals is **$154**.
+Existing workspaces can append a run under **Overview → Open procurement case**. The overview labels projected results. Only accepted versions can be applied to a purchase.
 
-The three home-page tours open B’s tiered quote, evidence for record #1, and a budget sandbox after sample remediation. Tours use temporary demo data; return to the workspace for your own work.
+## When does a higher budget change the mix?
+
+The example uses the default weights and package quotes after A and B pass rechecks. Each scenario contributes its weighted share of target coverage, capped at 100%. Inventory counts toward the targets.
+
+| Limit (USD) | Mix | Spend (USD) | Net new | Weighted coverage | Unfilled targets |
+|---:|---|---:|---:|---:|---|
+| 0 | Inventory | 0 | 0 | 44.4% | 10 shipping, 1 billing, 6 account |
+| 44 | B | 44 | 8 | 68.9% | 2 shipping, 1 billing, 6 account |
+| 90 | A+B | 64 | 11 | 78.6% | 6 account |
+| 134 | B+C | 134 | 14 | 90.3% | 2 shipping, 1 billing |
+| 154 | A+B+C | 154 | 17 | 100% | None |
+
+Raising the limit from $90 to $134 replaces A with C. The account gap closes, but shipping and billing fall short again. If every target is mandatory, the lowest feasible spend is $154.
+
+![The budget simulator compares the current purchase with the next improvement](docs/images/simulator-en.png)
+
+[Case inputs](docs/demo.md) · [Solver assumptions](docs/solver.md) · [Case study](docs/case-study.zh-CN.md) · [Judge holdout results](docs/judge-calibration.md) (Chinese)
+
+## Reconcile an export
+
+1. Apply a suggested mix or select eligible batches manually. Saving the mix captures the purchase order, prices and net-new counts. Save again to apply later price changes.
+2. The preview, Markdown and decision JSON reflect the applied mix. Decision reports omit inventory examples and benchmark text. Merged data and training exports contain sample text.
+3. Choose ChatML, ShareGPT or Alpaca. Adjust scene weights and the validation share to see the final counts and gaps. With all three batches and default settings, the example exports **28 training and 3 validation rows**.
+
+Run the following command from the project root with your downloaded file path. Only the Python standard library is required.
+
+```bash
+python -m datalens verify ~/Downloads/DataLens-1-ChatML.zip
+```
+
+The verifier checks SHA-256 for five files, lineage, versions, charges, scene totals and prompt separation across splits. It exits with a nonzero status on a mismatch. Checksums cannot establish authorship or validate supplier declarations.
 
 ## From delivery quotes to a training set
 
@@ -72,7 +110,7 @@ python -m pip install -r requirements.txt
 python -m datalens serve
 ```
 
-Open http://127.0.0.1:8000. SQLite defaults to `~/.datalens-ai/workspace.sqlite3` (`DATALENS_DB` overrides). Offline evaluation needs no third-party packages beyond the stdlib path used by the engine itself when dependencies are present for the API:
+Open http://127.0.0.1:8000. SQLite defaults to `~/.datalens-ai/workspace.sqlite3` (`DATALENS_DB` overrides). Offline evaluation runs with the Python standard library.
 
 ```bash
 python -m datalens evaluate --out report.json
@@ -80,11 +118,11 @@ python -m datalens evaluate dist/data/demo.json --out report.json
 python -m datalens experiment
 ```
 
-Pure frontend mode: `python -m http.server 8000 --directory dist`. Hosted browser state is IndexedDB-only and does not sync with the local SQLite workspace.
+For the static site, run `python -m datalens.package` and then `python -m http.server 8000 --directory dist`. Hosted tasks use IndexedDB and quotes use browser storage. The local SQLite workspace is independent.
 
 ## Deploy to GitHub Pages
 
-In the repository settings, open **Pages → Build and deployment** and select **GitHub Actions** as the source. An [alternative hosted demo](https://datalens-ai-workbench-k8m4.bushyolive1024.chatgpt.site) is also available.
+Select **GitHub Actions** under **Settings → Pages → Build and deployment**. The Pages workflow builds the source ZIP and runs a Chromium smoke test before publishing. [Check the deployed revision](https://plii05.github.io/DataLens-AI/revision.txt). The [earlier hosted demo](https://datalens-ai-workbench-k8m4.bushyolive1024.chatgpt.site) may lag behind GitHub Pages.
 
 ## Import contract
 
@@ -101,6 +139,20 @@ UTF-8 CSV, JSON arrays, JSON with `rows`/`data`, or JSONL. Limits: 12 MiB per fi
 
 `dist/` is part of the product, not build cache. Generated self-packaging zips go to `dist/downloads/` (gitignored).
 
-## License and topics
+## Tests
 
-Released under the [MIT License](LICENSE). Suggested GitHub topics: `llm`, `training-data`, `data-quality`, `procurement`, `evaluation`, `fastapi`.
+Use Node.js 22+ and Python 3.12 to reproduce the CI checks.
+
+```bash
+python -m pip install -r requirements-dev.txt
+npm test
+python -m unittest discover -s tests
+python -m pip install playwright==1.62.0
+python -m playwright install --only-shell chromium
+python -m datalens.package
+python tests/browser_e2e.py
+```
+
+## License
+
+Released under the [MIT License](LICENSE).

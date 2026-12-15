@@ -53,3 +53,15 @@
 .sandbox-before {fill:none;stroke:var(--ink);stroke-dasharray:4 3;stroke-width:1.7}
 .sandbox-chart p {margin:.4rem 0;font-size:.875rem}
 @media(max-width:800px){.sandbox-layout{grid-template-columns:1fr}.sandbox-result{padding:1rem 0 0;border-inline-start:none;border-top:1px solid var(--line)}}
+.receipt-total {color:var(--accent-text);font-weight:650;font-variant-numeric:tabular-nums}
+.delivery-counts {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0}
+.delivery-counts div {display:grid;gap:4px;padding:12px 16px;background:var(--soft);border:1px solid var(--line);border-radius:10px}
+.delivery-counts b {font:650 1.4rem var(--mono);font-variant-numeric:tabular-nums}
+.delivery-counts div:last-child {color:var(--accent-text);background:var(--accent-wash)}
+[data-export-error]:empty {display:none}
+[data-export-error] {color:var(--danger)}
+@media(max-width:690px){.delivery-counts{grid-template-columns:1fr 1fr}}
+.budget-next{display:grid;gap:4px;margin-block:14px;padding:12px 14px;border-left:3px solid var(--primary);background:var(--soft);border-radius:6px}
+.budget-next small{color:var(--muted);overflow-wrap:anywhere}
+.budget-next button{justify-self:start;margin-top:5px}
+[data-training-panel] code{overflow-wrap:anywhere}

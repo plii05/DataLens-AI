@@ -1,0 +1,2 @@
+dist/vendor/** linguist-vendored=true
+dist/data/intent-vectors.json linguist-generated=true

@@ -1,5 +1,4 @@
-import {analyze, cleanRows as removeBenchmarks} from './engine.js';
-import {scanRows, cleanRows as redact} from './deep-scan.js';
+import {forecastDelivery,receiptLines} from './purchase-audit.js';
 import {contentKey,norm} from './engine.js';
 import {language} from './locale.js';
 import {esc,pane,table,td,intent} from './ui.js';
@@ -126,7 +125,15 @@ function pickScenario(plan,mode,budget) {
       best=winner;for(const id of best.ids) picked.add(id);
     }
   }
-  return {...best,initial:plan.initial,excluded:plan.excluded,excludedRevisions:plan.excludedRevisions,
+  // Only promise a next threshold when all feasible subsets were evaluated.
+  let next=null;
+  if(plan.exact && mode==='budget') {
+    for(const choice of plan.scenarios) {
+      if(affordable(choice) || choice.score<=best.score+epsilon) continue;
+      if(!next || choice.cost<next.cost || (choice.cost===next.cost && choice.score>next.score)) next=choice;
+    }
+  }
+  return {...best,next,initial:plan.initial,excluded:plan.excluded,excludedRevisions:plan.excludedRevisions,
     historyCount:plan.historyCount,exact:plan.exact,full:Object.values(best.gaps).every(n=>n===0)};
 }
 
@@ -195,14 +202,11 @@ function currentPlan() {
   const cacheKey=JSON.stringify([includeRectified,simulateCleaning]);
   if(!cachedPlans.has(cacheKey)) {
     const {ds,rs,run,quotes,revisions}=sandbox;
-    const forecasts=simulateCleaning?ds.map((d,i)=>{
-      if(rs[i].status!=='block')return d;
-      const rows=removeBenchmarks(d,run.task);
-      return {...d,rows:redact(rows,scanRows(rows,run.task.benchmarks),{removeExact:false,removeGarbled:false}).rows};
-    }):ds;
-    const results=forecasts.map((d,i)=>d===ds[i]?rs[i]:analyze(d,run.task));
-    const plan=buildScenarios(forecasts,results,run.task,quotes,revisions,includeRectified);
-    plan.simulated=forecasts.filter((d,i)=>d!==ds[i]&&results[i].status==='pass').map(d=>d.id);
+    const previews=ds.map((d,i)=>simulateCleaning ? forecastDelivery(d,rs[i],run.task) : {dataset:d,result:rs[i]});
+    const simulated=previews.filter(({dataset,result},i)=>dataset!==ds[i]&&result.status==='pass').map(x=>x.dataset.id);
+    const plan=buildScenarios(previews.map(x=>x.dataset),previews.map(x=>x.result),run.task,quotes,
+      new Set([...revisions,...simulated]),includeRectified);
+    plan.simulated=simulated;
     cachedPlans.set(cacheKey,plan);
   }
   return cachedPlans.get(cacheKey);
@@ -253,7 +257,12 @@ function sandboxResult() {
     last.excludedRevisions.length?t('已排除整改批次','Rectified batches excluded')+' · '+names(last.excludedRevisions):''].filter(Boolean);
   const pending=last.ids.filter(id=>plan.simulated.includes(id));
   const forecastNote=pending.length?'<p class="callout">'+t('预清洗预测，须正式整改复检后才能应用','Forecast only. Recheck deliveries before applying')+' · '+esc(names(pending))+'</p>':'';
-  return forecastNote+summary+coverageChart(run.task.goals,last.initial.gaps,last.gaps)+steps+
+  const next=last.next;
+  const nextStep=next?'<div class="budget-next"><span>'+
+    t('预算再加 ','Raise the limit by ')+spend(next.cost-budget)+t(' 可将覆盖率提高到 ',' to reach ')+percent(next.score)+
+    '</span><small>'+esc(names(next.ids))+'</small><button type="button" data-act="next-budget" data-budget="'+next.cost+'">'+
+    t('试算 ','Preview ')+spend(next.cost)+'</button></div>':'';
+  return forecastNote+summary+nextStep+coverageChart(run.task.goals,last.initial.gaps,last.gaps)+steps+
     '<p class="note">'+esc(last.exact?t('已穷举全部可选批次组合。','All eligible batch subsets evaluated.'):
       t('批次较多，按每单位新增成本带来的覆盖增益近似求解。','Approximation using marginal coverage gain per added cost.'))+'</p>'+
     exclusion.map(s=>'<p class="note">'+esc(s)+'</p>').join('')+
@@ -312,15 +321,11 @@ export function updateSandbox(input) {
 }
 export const proposedMix=()=>last?.ids?.slice()??null;
 
-export function decisionSummary(run,datasets,results,versions) {
-  const quotes=new Map(datasets.map(d=>[d.id,settlementQuote(d,run.task,versions)]));
-  const plan=solvePurchase(datasets,results,run.task,quotes,{mode:'full'});
-  const names=plan.ids.map(id=>datasets.find(d=>d.id===id).name);
+export function decisionSummary(run,datasets,results,receipt) {
   const returned=results.filter(r=>r.status==='block').map(r=>datasets.find(d=>d.id===r.id).name);
   return [
-    t('建议采购','Recommended batches')+' · '+(names.join(' + ')||'—'),
-    t('预计总花费','Estimated total')+' · '+money(plan.cost)+' '+(run.task.procurement?.currency||''),
-    t('各场景剩余缺口率','Remaining scenario gaps')+' · '+Object.entries(plan.gaps).map(([k,n])=>intent(k)+' '+percent(n/run.task.goals[k])).join(' · '),
+    ...receiptLines(receipt),
+    t('各场景剩余缺口率','Remaining scenario gaps')+' · '+Object.entries(receipt.remaining_gaps).map(([k,n])=>intent(k)+' '+percent(n/run.task.goals[k])).join(' · '),
     t('需附整改退回清单','Attach remediation notices for')+' · '+(returned.join(' · ')||t('无','None'))
   ];
 }

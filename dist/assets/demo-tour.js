@@ -8,16 +8,6 @@ const routeFor={pricing:'procurement',evidence:'qa',sandbox:'mix'};
 const requested=new URLSearchParams(globalThis.location?.search||'').get('tour');
 export const tour=Object.hasOwn(routeFor,requested)?requested:null;
 
-export function tourLinks(){
-  const labels={
-    pricing:t('体验 B 批次阶梯议价','Compare Batch B pricing'),
-    evidence:t('追溯 B 批次第 1 条记录','Trace Batch B, row 1'),
-    sandbox:t('调预算，导出 ChatML','Set a budget and export ChatML')
-  };
-  return '<nav class="demo-links" aria-label="'+t('演示导览','Demo walkthrough')+'"><strong>'+t('试用演示','Try the demo')+'</strong>'+
-    Object.entries(routeFor).map(([name,route])=>'<a class="btn" href="?tour='+name+'#'+route+'">'+esc(labels[name])+'</a>').join('')+'</nav>';
-}
-
 // A fresh, in-memory fixture runs through the same remediation functions as an actual delivery.
 export function demoWorkspace(fixture, kind) {
   const {task,datasets}=structuredClone(fixture);
@@ -42,7 +32,7 @@ export function demoWorkspace(fixture, kind) {
 }
 
 export function tourNext(){
-  const destination={pricing:['?tour=evidence#qa',t('下一步：查看 B 批次第 1 条隐私记录','Next: inspect Batch B’s sensitive record')],
+  const destination={pricing:['?tour=evidence#qa',t('下一步：查看 B 批次的敏感信息命中记录','Next: inspect Batch B’s sensitive record')],
     evidence:['?tour=sandbox#mix',t('下一步：推演采购预算并导出训练数据','Next: simulate a budget and export training data')],
     sandbox:['./#overview',t('完成演示，返回工作台','Finish demo and return to workspace')]}[tour];
   return destination?'<aside class="tour-next"><a class="btn" href="'+destination[0]+'">'+esc(destination[1])+'</a></aside>':'';

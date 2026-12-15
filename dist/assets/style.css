@@ -6,18 +6,18 @@
   --panel: #ffffff;
   --line: #dce4ee;
   --divider: #e7ecf3;
-  --canvas: #f9fbfe;
-  --soft: #f4f7fb;
-  --hover: #eaf0fa;
-  --primary: #255bc6;
-  --primary-hover: #1e49a1;
+  --canvas: #f7fcfc;
+  --soft: #f1f8f8;
+  --hover: #e5f4f4;
+  --primary: #08766f;
+  --primary-hover: #075e59;
   --primary-ink: #ffffff;
-  --accent-text: #244f9b;
-  --accent-wash: #eff4ff;
-  --accent-line: #bfceed;
-  --focus: #2b61c4;
-  --ok-bg: #e2edff;
-  --ok-fg: #244f97;
+  --accent-text: #09665f;
+  --accent-wash: #ebf8f7;
+  --accent-line: #a7dcd6;
+  --focus: #0b736e;
+  --ok-bg: #dcf5ef;
+  --ok-fg: #085d56;
   --warn-bg: #fff0df;
   --warn-fg: #884511;
   --neutral-bg: #eaf0f7;
@@ -25,39 +25,39 @@
   --violet-bg: #f5ebf1;
   --violet-fg: #81596d;
   --danger: #a0332d;
-  --funnel-1: #b7cff0;
-  --funnel-2: #83ace3;
-  --funnel-3: #5387ce;
-  --funnel-4: #3264ac;
-  --chart-pass: #386dc4;
+  --funnel-1: #a3ded7;
+  --funnel-2: #68c3b8;
+  --funnel-3: #299f93;
+  --funnel-4: #14756e;
+  --chart-pass: #11837a;
   --chart-block: #ae7435;
   --chart-review: #8d9bb1;
   font: 16px/1.5 Inter, "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
   color: var(--ink);
   background: var(--canvas);
-  --nav-surface: #fbfcff;
-  --nav-active: #e3edff;
-  --task-surface: #eef3fc;
+  --nav-surface: #faffff;
+  --nav-active: #d8f1ee;
+  --task-surface: #e7f7f6;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
   --ink: #edf1f8;
   --muted: #aebbcf;
-  --panel: #10151e;
+  --panel: #0c1b20;
   --line: #2a3444;
   --divider: #202a37;
-  --canvas: #070a10;
-  --soft: #151c28;
-  --hover: #1c293c;
-  --primary: #93b8ff;
-  --primary-hover: #aecaff;
+  --canvas: #041012;
+  --soft: #11272b;
+  --hover: #183337;
+  --primary: #62d4c4;
+  --primary-hover: #93e7da;
   --primary-ink: #102348;
-  --accent-text: #a6c5ff;
-  --accent-wash: #17253a;
-  --accent-line: #344d71;
+  --accent-text: #87e0d4;
+  --accent-wash: #0d3435;
+  --accent-line: #245955;
   --focus: #a1c5ff;
-  --ok-bg: #192e50;
-  --ok-fg: #aacaff;
+  --ok-bg: #0c3b39;
+  --ok-fg: #8be0d6;
   --warn-bg: #493421;
   --warn-fg: #ffca92;
   --neutral-bg: #293445;
@@ -66,13 +66,13 @@
   --violet-fg: #e6bdd0;
   --danger: #ffaaa6;
   --funnel-1: #405a82;
-  --funnel-2: #5276a9;
-  --funnel-3: #7399cd;
-  --funnel-4: #97baf0;
-  --nav-surface: #0a0e16;
-  --nav-active: #192c49;
-  --task-surface: #111b2a;
-  --chart-pass: #8eb6fa;
+  --funnel-2: #34776f;
+  --funnel-3: #409f94;
+  --funnel-4: #7bd3c4;
+  --nav-surface: #061518;
+  --nav-active: #123d3d;
+  --task-surface: #0b2528;
+  --chart-pass: #63cbbb;
   --chart-block: #dcad75;
   --chart-review: #8798af;
 }
@@ -169,10 +169,6 @@ html[lang="en"] .badge { font-size:.74rem; }
 .evidence-body summary { cursor: pointer; font-weight: 600; }
 .qa .chips { margin-top: 0.6rem; }
 
-.demo-links {display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin:0 0 1rem;}
-.demo-links strong {margin-inline-end:.4rem;color:var(--ink);font-size:.9rem;}
-.demo-links .btn {background:var(--accent-wash);border-color:var(--accent-line);color:var(--accent-text);}
-.demo-links .btn:hover {background:var(--panel);}
 .tour-highlight {outline:3px solid var(--accent-text);outline-offset:3px;border-radius:.45rem;scroll-margin-block:5rem;}
 .hero p strong {font-weight:600;}
 .tour-next {position:sticky;bottom:0;padding:.65rem 0;margin-top:1rem;background:var(--panel);border-top:1px solid var(--line);z-index:2;text-align:right;}

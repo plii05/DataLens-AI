@@ -14,15 +14,21 @@ const formats = ['ChatML','ShareGPT','Alpaca'];
 export function trainingPool(entries, task = {}, filterFlagged=true) {
   const excluded = {missing:0,review:0,benchmark:0,pii:0,language:0}, records = [], counts = new Map();
   const benchmarks = new Set((task.benchmarks || []).map(norm));
+  const restrictedPrompts = new Set();
   const lengths = {history:{sum:0,n:0},added:{sum:0,n:0}};
   for (const entry of entries) {
     const {row,from} = entry, scene = sceneOf(row);
+    // Evaluate groups before downsampling. Dropping a synthetic sibling must never
+    // make its real counterpart eligible for validation.
+    const prompt=norm(row.instruction), sensitive=piiCategories(row).length>0;
+    if (syntheticFlag(row)!==false || sensitive || scene==='__review__' || benchmarks.has(prompt))
+      restrictedPrompts.add(prompt);
     let reason;
     if (!norm(row.instruction) || !norm(row.response)) reason='missing';
     else if (filterFlagged && scene==='__review__') reason='review';
     else if (task.language && task.language!=='any' && norm(row.language)!==norm(task.language)) reason='language';
     else if (filterFlagged && benchmarks.has(norm(row.instruction))) reason='benchmark';
-    else if (filterFlagged && piiCategories(row).length) reason='pii';
+    else if (filterFlagged && sensitive) reason='pii';
     if (reason) { excluded[reason]++; continue; }
     records.push(entry);
     counts.set(scene,(counts.get(scene)||0)+1);
@@ -30,7 +36,7 @@ export function trainingPool(entries, task = {}, filterFlagged=true) {
     section.sum += [...String(row.response)].length;
     section.n++;
   }
-  return {records, counts, excluded, lengths};
+  return {records, counts, excluded, lengths, restrictedPrompts};
 }
 
 // FNV-1a orders records reproducibly. Full normalized strings, never hashes, define group identity.
@@ -41,7 +47,7 @@ function rank(value,seed) {
 }
 
 export function trainingSplit(pool, {weights={},validationPercent=10,seed=42}={}) {
-  if (!Number.isSafeInteger(seed) || !Number.isFinite(validationPercent) || validationPercent<0 || validationPercent>50)
+  if (!Number.isSafeInteger(seed) || seed<0 || seed>4294967295 || !Number.isFinite(validationPercent) || validationPercent<0 || validationPercent>50)
     throw RangeError('Invalid split settings');
   const strata = new Map(), quotas = new Map(), totals = new Map();
   let scale = Infinity;
@@ -71,8 +77,8 @@ export function trainingSplit(pool, {weights={},validationPercent=10,seed=42}={}
     .sort((a,b)=>a.rank-b.rank || byText(a.key,b.key));
   const train=[],val=[];
   const total=[...totals.values()].reduce((a,b)=>a+b,0);
-  const target=Math.round(total*validationPercent/100);
-  const eligible=ranked.filter(g=>g.records.every(({row})=>syntheticFlag(row)===false && !piiCategories(row).length && sceneOf(row)!=='__review__'));
+  const target=validationPercent>0 ? Math.max(1,Math.round(total*validationPercent/100)) : 0;
+  const eligible=ranked.filter(g=>!pool.restrictedPrompts.has(g.key) && g.records.length<=total/2);
   const selected=new Set();
   if (validationPercent>0 && ranked.length>1 && eligible.length) {
     const first=eligible.reduce((best,g)=>Math.abs(g.records.length-target)<Math.abs(best.records.length-target) ? g : best);
@@ -81,14 +87,14 @@ export function trainingSplit(pool, {weights={},validationPercent=10,seed=42}={}
     for (const g of eligible) {
       if (g===first || selected.size+1>=ranked.length) continue;
       const next=count+g.records.length;
-      if (Math.abs(next-target)<Math.abs(count-target)) {selected.add(g.key);count=next;}
+      if (next<=total/2 && Math.abs(next-target)<Math.abs(count-target)) {selected.add(g.key);count=next;}
     }
   }
   for (const group of ranked) {
     const bucket=selected.has(group.key) ? val : train;
     for (const record of group.records) bucket.push(record);
   }
-  return {train,val,totals,groups:groups.size,total,effectiveWeights:Object.fromEntries(quotas)};
+  return {train,val,totals,groups:groups.size,total,eligibleGroups:eligible.length,effectiveWeights:Object.fromEntries(quotas)};
 }
 
 export function formatTrainingRow(row, format) {
@@ -118,7 +124,8 @@ export function trainingFiles(split, options, audit={},task={}) {
   const files={},lineage=[];
   for (const name of ['train','val']) {
     files[name+'.jsonl']=lines(split[name].map(({row,from},i)=>{
-      lineage.push({split:name,line:i+1,source:from,scene:sceneOf(row),complexity:classifyComplexity(row),is_synthetic:row.is_synthetic});
+      lineage.push({split:name,line:i+1,source:from,scene:sceneOf(row),complexity:classifyComplexity(row),
+        instruction_chars:[...String(row.instruction)].length,is_synthetic:syntheticFlag(row)});
       return formatTrainingRow(row,options.format);
     }));
   }
@@ -126,10 +133,12 @@ export function trainingFiles(split, options, audit={},task={}) {
   files['manifest.json']=JSON.stringify({schema:'datalens-training/1',...audit,...options,groupBy:'normalized instruction',
     sceneCounts:Object.fromEntries(split.totals),promptGroups:split.groups,train:split.train.length,val:split.val.length},null,2);
   files['dataset_manifest.json']=JSON.stringify({
+    purchase:audit.purchase??null,
+    delivery:deliverySummary(split,task),
     schema:'datalens-dataset/1',format:options.format,run:audit.run??null,selected_versions:audit.selection??[],
     baseline:task.procurement?.history ? {id:task.procurement.history.id,version:task.procurement.history.version??1}:null,
     split:{seed:options.seed??42,group_by:'normalized_instruction',validation_policy:'explicit_real_only',target_validation_percent:options.validationPercent??10,
-      train_rows:split.train.length,validation_rows:split.val.length},
+      eligible_prompt_groups:split.eligibleGroups,train_rows:split.train.length,validation_rows:split.val.length},
     acceptance:{language:task.language??'any',min_usable_rows:task.minRows??null,max_benchmark_overlaps:task.maxOverlap??null,
       max_sensitive_rows:task.maxPiiRows??null,require_full_delivery:task.full??false,require_source_license:task.license??false,
       benchmark_count:task.benchmarks?.length??0,scene_targets:task.goals??{},scene_goal_weights:task.weights??{},
@@ -143,6 +152,48 @@ export function trainingFiles(split, options, audit={},task={}) {
     row_lineage_file:'lineage.jsonl'
   },null,2);
   return files;
+}
+
+export function deliverySummary(split,task) {
+  const rows=[...split.train,...split.val];
+  const owned=rows.filter(x=>x.from.baseline).length;
+  const gaps=Object.fromEntries(Object.entries(task.goals||{}).map(([scene,goal])=>
+    [scene,Math.max(0,goal-(split.totals.get(scene)||0))]));
+  return {owned,net_new:rows.length-owned,remaining_gaps:gaps};
+}
+
+// Checksums detect accidental changes. They do not authenticate a supplier.
+export async function withChecksums(files) {
+  const hashes=[];
+  const encoder=new TextEncoder();
+  for (const [name,body] of Object.entries(files)) {
+    const hash=await crypto.subtle.digest('SHA-256',encoder.encode(body));
+    const digest=Array.from(new Uint8Array(hash),x=>x.toString(16).padStart(2,'0')).join('');
+    hashes.push(digest+'  '+name);
+  }
+  return {...files,'checksums.sha256':hashes.join('\n')+'\n'};
+}
+
+function deliveryPreview(split,task,purchase,pool) {
+  const delivery=deliverySummary(split,task);
+  const metrics=[
+    [t('去重后','Unique'),current.entries.length],
+    [t('过滤后','Eligible'),pool.records.length],
+    [t('最终导出','Exported'),split.total],
+    [t('其中新增','New in export'),delivery.net_new]
+  ];
+  const gap=Object.entries(delivery.remaining_gaps).filter(([,n])=>n).map(([k,n])=>intent(k)+' '+n);
+  const reasons={missing:t('字段缺失','Missing fields'),language:t('语言不符','Language'),
+    review:t('场景待核实','Unverified scene'),benchmark:t('评测重合','Benchmark match'),pii:t('敏感信息','Sensitive data')};
+  const excluded=Object.entries(pool.excluded).filter(([,n])=>n).map(([k,n])=>reasons[k]+' '+n);
+  const sampling=pool.records.length-split.total;
+  if(sampling)excluded.push(t('配比采样剔除 ','Sampling removed ')+sampling);
+  const lost=purchase ? purchase.net_new-delivery.net_new : 0;
+  return '<div class="delivery-counts">'+metrics.map(([label,n])=>'<div><small>'+label+'</small><b>'+n+'</b></div>').join('')+'</div>'+
+    (excluded.length?'<p class="sub">'+esc(excluded.join(' · '))+'</p>':'')+
+    (lost>0?'<p class="note">'+t('有 ','Of the purchased rows, ')+lost+t(' 条净新增记录未进入导出包。结算仍按采购组合计算。',' net-new rows were omitted. Payment is unchanged.')+'</p>':'')+
+    '<p data-export-gaps>'+esc(gap.length?t('导出后仍缺 ','Remaining after export · ')+gap.join(' · '):t('导出包已覆盖全部场景目标。','All scene targets are covered in this export.'))+'</p>'+
+    (options.validationPercent>0 && !split.val.length?'<p class="note">'+t('验证集为空。没有符合条件且不超过总量一半的独立问题组。','Validation is empty. No eligible independent prompt group fits within half the export.')+'</p>':'');
 }
 
 let current, settingsKey, options;
@@ -166,35 +217,37 @@ function viewResult() {
   const drift=h>0 && a!==null && a/h>=1.5;
   const weightTotal=Object.values(split.effectiveWeights).reduce((a,b)=>a+b,0);
   const pressure=[...pool.counts].map(([scene,n])=>[scene,weightTotal?pool.records.length*split.effectiveWeights[scene]/weightTotal/n:0]).filter(([,ratio])=>ratio>1.00001);
-  const excluded=Object.values(pool.excluded).reduce((s,x)=>s+x,0);
-  return table([t('场景','Scene'),t('可采样','Eligible'),t('导出条数','Sampled'),t('导出占比','Export share'),t('需求占比','Goal share'),t('分布提示','Distribution')],rows)+
+  return deliveryPreview(split,run.task,current.purchase,pool)+table([t('场景','Scene'),t('可采样','Eligible'),t('导出条数','Sampled'),t('导出占比','Export share'),t('需求占比','Goal share'),t('分布提示','Distribution')],rows)+
     '<p class="sub">'+t('按历史库与所选批次去重。导出占比高于需求占比至少 15 个百分点时提示复核。','Counts include deduplicated history and selected batches. A warning appears at 15 percentage points above the goal share.')+'</p>'+
     '<p>'+t('回复平均长度（字符）','Mean reply length (characters)')+' · '+t('历史库','History')+' '+(h===null?'—':h.toFixed(1))+' (n='+history.n+') · '+t('新增','New')+' '+(a===null?'—':a.toFixed(1))+' (n='+added.n+')'+
     (drift?' · <strong>'+t('新增回复均长达到历史库的 ','New replies average ')+(a/h).toFixed(1)+t(' 倍，请复核训练风格。','× the baseline; review the style shift.')+'</strong>':'')+'</p>'+
     '<p>'+t('验证集仅包含明确标注为真实的样本。含合成或来源未知样本的问题组只能进入训练集。','Validation uses explicitly real rows only. Prompt groups with synthetic or unknown rows stay in training.')+'</p>'+
     pressure.map(([scene,ratio])=>'<p class="note">'+esc(intent(scene))+' · '+t('若保持原总量，目标配比需平均使用每条样本 ','Maintaining the original size would require average reuse of ')+ratio.toFixed(2)+'×。'+t('当前按无放回采样缩减总量，每条最多使用一次。',' Actual sampling shrinks the export and uses each row at most once.')+'</p>').join('')+
     '<p>'+t('训练集','Train')+' '+split.train.length+' · '+t('验证集','Validation')+' '+split.val.length+' · '+t('唯一问题','Distinct prompts')+' '+split.groups+'</p>'+
-    (split.groups===1&&options.validationPercent>0?'<p class="sub">'+t('只有一组问题，全部保留在训练集。','A single prompt group stays in training.')+'</p>':'')+
-    '<p class="sub">'+t('导出前按当前设置额外排除 ','Additional rows excluded by the export settings: ')+excluded+t(' 条。',' rows.')+'</p>'+
+    '<p class="sub">'+t('验证集会避开评测命中、敏感记录及待核实问题组。问题组整体切分，实际占比可能略有偏差。','Validation excludes benchmark, sensitive and unverified groups. Whole prompts may shift the actual split.')+'</p>'+
+    '<p class="sub">'+t('下载后可在项目根目录校验','Verify the download from the project directory')+' · <code>python -m datalens verify DataLens-'+run.n+'-'+options.format+'.zip</code></p>'+
+    '<p data-export-error role="alert"></p>'+
     '<button type="button" class="primary" data-download-training '+(!split.total?'disabled':'')+'>'+t('下载训练数据包','Download training ZIP')+'</button>';
 }
 
-export function trainingPanel(ds,rs,mix,run) {
+export function trainingPanel(ds,rs,mix,run,purchase=null) {
   const key=JSON.stringify([run.n,run.at]);
   if (key!==settingsKey) {settingsKey=key;options={format:'ChatML',validationPercent:10,seed:42,filterFlagged:true,weights:Object.create(null)};}
   const entries=mixLineage(ds,rs,mix,run.task).records;
-  return renderPanel(entries,run,mix);
+  return renderPanel(entries,run,mix,purchase);
 }
 
-function renderPanel(entries,run,mix) {
+function renderPanel(entries,run,mix,purchase) {
   const pool=trainingPool(entries,run.task,options.filterFlagged);
-  current={pool,run,entries,selection:[...mix]};
+  current={pool,run,entries,selection:[...mix],purchase};
   const controls=[...pool.counts].map(([scene,n])=>'<label class="field">'+esc(intent(scene))+
     '<input data-training-weight="'+esc(scene)+'" aria-label="'+esc(intent(scene)+' '+t('采样权重','sampling weight'))+'" type="number" min="0" max="1000000" step="any" value="'+esc(Object.hasOwn(options.weights,scene)?options.weights[scene]:n)+'"></label>').join('');
   return pane(t('训练配比与导出','Training mix and export'),'download','<div data-training-panel class="form">'+
     '<div class="twocol">'+formatField()+'<label class="field">'+t('验证集目标占比（%）','Target validation share (%)')+
     '<input type="number" min="0" max="50" step="1" data-training-validation value="'+options.validationPercent+'"></label></div>'+
     '<label class="checks"><input type="checkbox" data-training-filter '+(options.filterFlagged?'checked':'')+'>'+t('导出时跳过场景待核实、与评测题完全相同或含敏感信息的记录','Exclude unverified scenes, exact benchmark matches and flagged sensitive data from export')+'</label>'+
+    '<label class="field">'+t('切分与采样种子','Split and sampling seed')+
+    '<input type="number" data-training-seed min="0" max="4294967295" step="1" value="'+options.seed+'"></label>'+
     '<h3>'+t('场景采样权重','Scene sampling weights')+'</h3><p class="sub">'+t('默认保留全部样本。权重 2:1 表示希望两种场景按 2:1 分布。系统按现有数量向下取整，不重复抽取；填 0 可排除该场景。同一问题的不同回复始终划入同一集合。','Default weights retain all rows. A 2:1 ratio requests twice as many samples from one scene. Available counts cap the sample, rounded down without replacement. Zero omits a scene. Replies to the same normalized question always stay together.')+
     '</p><div class="twocol">'+controls+'</div><div data-training-results aria-live="polite">'+viewResult()+'</div></div>');
 }
@@ -206,28 +259,39 @@ if (typeof document!=='undefined') {
     if (el.hasAttribute('data-training-filter')) {
       options.filterFlagged=el.checked;
       const {entries,run,selection}=current;
-      host.closest('section').outerHTML=renderPanel(entries,run,selection);
+      host.closest('section').outerHTML=renderPanel(entries,run,selection,current.purchase);
       document.querySelector('[data-training-filter]')?.focus();
       return;
     }
     const results=host.querySelector('[data-training-results]');
     for (const input of host.querySelectorAll('input[type=number]')) {
-      if (input.value==='' || !input.validity.valid) {results.textContent=t('请填写有效的权重和验证集比例。','Enter valid weights and a validation percentage.');return;}
+      if (input.value==='' || !input.validity.valid) {results.textContent=t('请检查权重、切分种子与验证集比例。','Check the weights, seed and validation percentage.');return;}
     }
     for (const input of host.querySelectorAll('[data-training-weight]')) {
       const key=input.dataset.trainingWeight,value=Number(input.value);
       if (value===current.pool.counts.get(key)) delete options.weights[key];
       else options.weights[key]=value;
     }
+    options.seed=Number(host.querySelector('[data-training-seed]').value);
     options.validationPercent=Number(host.querySelector('[data-training-validation]').value);
     options.format=host.querySelector('[data-training-format]').value;
     results.innerHTML=viewResult();
   });
-  document.addEventListener('click',event=>{
+  document.addEventListener('click',async event=>{
     if (!event.target.closest('[data-download-training]') || !current?.split?.total) return;
-    const {run,pool,selection,split}=current;
-    const activeWeights=Object.fromEntries([...pool.counts].map(([s,n])=>[s,Object.hasOwn(options.weights,s)?options.weights[s]:n]));
-    const files=trainingFiles(split,{...options,weights:activeWeights},{run:run.n,selection,excluded:pool.excluded,replyLengths:pool.lengths},run.task);
-    download('DataLens-'+run.n+'-'+options.format+'.zip',zipTextFiles(files),'application/zip');
+    const button=event.target.closest('[data-download-training]');
+    const alert=button.closest('[data-training-panel]').querySelector('[data-export-error]');
+    button.disabled=true;
+    alert.textContent='';
+    try {
+      const {run,pool,selection,split,purchase}=current;
+      const settings={...options,weights:split.effectiveWeights};
+      const files=trainingFiles(split,settings,{run:run.n,selection,purchase,excluded:pool.excluded,replyLengths:pool.lengths},run.task);
+      const payload=globalThis.crypto?.subtle ? await withChecksums(files) : files;
+      download('DataLens-'+run.n+'-'+settings.format+'.zip',zipTextFiles(payload),'application/zip');
+      if(!payload['checksums.sha256'])alert.textContent=t('当前环境无法生成校验值，请使用 HTTPS 或 localhost。','No checksum support here. Use HTTPS or localhost.');
+    }catch{
+      alert.textContent=t('打包失败，请缩小导出规模或检查浏览器存储。','Export failed. Reduce the sample or check browser storage.');
+    }finally{button.disabled=false;}
   });
 }

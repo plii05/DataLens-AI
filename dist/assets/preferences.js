@@ -10,5 +10,5 @@
   } catch { /* Use defaults when browser storage is unavailable. */ }
   root.lang = language;
   root.dataset.theme = theme;
-  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#070a10' : '#f9fbfe';
+  document.querySelector('meta[name="theme-color"]').content = theme === 'dark' ? '#041012' : '#f7fcfc';
 })();
