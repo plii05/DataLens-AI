@@ -50,8 +50,9 @@ def prompt(row, fmt, length):
         a, b = row['messages' if chat else 'conversations']
         require((a[roles], b[roles]) == (('user', 'assistant') if chat else ('human', 'gpt')), '对话角色无效')
         user, answer = a[field], b[field]
-        if fmt == 'ShareGPT' and 'instruction_chars' in row:
-            require(row['instruction_chars'] == length, 'ShareGPT 指令边界与血缘不一致')
+        if 'instruction_chars' in row:
+            require(type(row['instruction_chars']) is int and row['instruction_chars'] == length,
+                    f'{fmt} 指令边界与血缘不一致')
         require(len(user) == length or user[length:].startswith('\n\n'), '上下文边界无效')
     require(isinstance(user, str) and isinstance(answer, str) and answer.strip(), '训练记录缺少文本')
     key = SPACE.sub(' ', unicodedata.normalize('NFKC', user[:length]).lower()).strip(' ')

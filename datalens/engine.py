@@ -84,7 +84,49 @@ def analyze(dataset, task):
     return dict(id=dataset['id'],key=dataset['key'],stages=[len(dataset['rows']),fields,langs,len(valid)],
                 issues=issues,excluded=excluded,valid=valid,counts=dict(counts),complexityCounts=complexity_counts,hitPrompts=len(matches),
                 failures=failures,deviations=deviations,unknown=unknown,status='block' if failures else 'review' if unknown else 'pass',score=score)
+
+
+def _grams(text):
+    """Match the workbench's word windows, counting individual Han characters."""
+    tokens, word = [], []
+    for ch in text:
+        category = unicodedata.category(ch)[0]
+        han = unicodedata.name(ch, '').startswith(('CJK UNIFIED IDEOGRAPH', 'CJK COMPATIBILITY IDEOGRAPH',
+                                                   'IDEOGRAPHIC NUMBER ZERO', 'IDEOGRAPHIC ITERATION MARK'))
+        if not han and category in 'LMN':
+            word.append(ch)
+            continue
+        if word:
+            tokens.append(''.join(word))
+            word.clear()
+        if han:
+            tokens.append(ch)
+    if word:
+        tokens.append(''.join(word))
+    for i in range(len(tokens)-12):
+        yield tuple(tokens[i:i+13])
+
+
+def _trainable(task):
+    benchmarks = {norm(p) for p in task.get('benchmarks', [])} - {''}
+    fragments = {g for prompt in benchmarks for g in _grams(prompt)}
+    language = norm(task.get('language'))
+
+    def check(row, content):
+        prompt, _, response = content
+        return (bool(prompt and response) and prompt not in benchmarks
+                and not (fragments and any(g in fragments for g in _grams(prompt)))
+                and norm(row.get('intent')) != '__review__'
+                and (language in ('', 'any') or norm(row.get('language')) == language)
+                and not pii_categories(row))
+    return check
+
+
 def combine(ids, datasets, results, task):
+    check = _trainable(task)
+    usable = Counter()
+    training = dict(owned=0, net_new=0)
+
     by_id={d['id']:d for d in datasets}
     summary={r['id']:r for r in results}
     seen, counts, steps=set(),Counter(),[]
@@ -92,7 +134,11 @@ def combine(ids, datasets, results, task):
         content=key(row)
         if content not in seen:
             seen.add(content)
-            counts[norm(row.get('intent')) or 'other'] += 1
+            category = norm(row.get('intent')) or 'other'
+            counts[category] += 1
+            if check(row, content):
+                training['owned'] += 1
+                usable[category] += 1
     for i in ids:
         if i not in by_id or summary[i]['status']!='pass': continue
         d,m=by_id[i],summary[i]
@@ -105,9 +151,16 @@ def combine(ids, datasets, results, task):
                 category=norm(row.get('intent')) or 'other'
                 counts[category]+=1
                 added[category]+=1
+                if check(row, content):
+                    training['net_new'] += 1
+                    usable[category] += 1
         num=sum(added.values())
         steps.append(dict(id=i,key=d['key'],added=num,overlap=len(m['valid'])-num,byIntent=dict(added)))
-    return dict(total=len(seen),counts=dict(counts),steps=steps,gaps={k:max(0,v-counts[k]) for k,v in task['goals'].items()})
+    def gaps(tally):
+        return {k: max(0, v-tally[k]) for k, v in task['goals'].items()}
+    training.update(counts=dict(usable), gaps=gaps(usable))
+    return dict(total=len(seen), counts=dict(counts), steps=steps, gaps=gaps(counts), training=training)
+
 def evaluate(data):
     results=[analyze(d,data['task']) for d in data['datasets']]
     order=sorted(results,key=lambda r:({'pass':0,'review':1,'block':2}[r['status']],-r['score'],r['key']))

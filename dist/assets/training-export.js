@@ -1,8 +1,7 @@
 import {contentKey,norm} from './engine.js';
-import {benchmarkMatcher} from './deep-scan.js';
+import {trainingCheck} from './record-rules.js';
 import {classifyComplexity} from './complexity.js';
 import {language} from './locale.js';
-import {piiCategories} from './pii.js';
 import {mixLineage, syntheticFlag, synthThreshold} from './provenance.js';
 import {download,esc,intent,pane,table,td} from './ui.js';
 import {zipTextFiles} from './training-zip.js';
@@ -14,25 +13,17 @@ const formats = ['ChatML','ShareGPT','Alpaca'];
 
 export function trainingPool(entries, task = {}, filterFlagged=true) {
   const excluded = {missing:0,review:0,benchmark:0,ngram:0,pii:0,language:0}, records = [], counts = new Map();
-  const match=benchmarkMatcher(task.benchmarks), review=[];
+  const check=trainingCheck(task,filterFlagged), review=[];
   const restrictedPrompts = new Set();
   const lengths = {history:{sum:0,n:0},added:{sum:0,n:0}};
   for (const entry of entries) {
-    const {row,from} = entry, scene = sceneOf(row);
+    const {row,from}=entry;
+    const {prompt,hit,sensitive,scene,reason}=check(row);
     // Evaluate groups before downsampling. Dropping a synthetic sibling must never
     // make its real counterpart eligible for validation.
-    const prompt=norm(row.instruction), sensitive=piiCategories(row).length>0;
-    const hit=match(prompt);
     if (syntheticFlag(row)!==false || sensitive || scene==='__review__' || hit)
       restrictedPrompts.add(prompt);
-    let reason;
-    if (hit) {
-      reason=hit.kind;
-      review.push({dataset:from.dataset,version:from.version,line:from.line,kind:hit.kind,benchmark:hit.index+1});
-    } else if (!norm(row.instruction) || !norm(row.response)) reason='missing';
-    else if (filterFlagged && scene==='__review__') reason='review';
-    else if (task.language && task.language!=='any' && norm(row.language)!==norm(task.language)) reason='language';
-    else if (filterFlagged && sensitive) reason='pii';
+    if (hit) review.push({dataset:from.dataset,version:from.version,line:from.line,kind:hit.kind,benchmark:hit.index+1});
     if (reason) { excluded[reason]++; continue; }
     records.push(entry);
     counts.set(scene,(counts.get(scene)||0)+1);
@@ -105,8 +96,9 @@ export function formatTrainingRow(row, format) {
   const instruction=String(row.instruction), context=String(row.context??''), response=String(row.response);
   if (format==='Alpaca') return {instruction,input:context,output:response};
   const user=context.trim() ? instruction+'\n\n'+context : instruction;
-  if (format==='ChatML') return {messages:[{role:'user',content:user},{role:'assistant',content:response}]};
-  if (format==='ShareGPT') return {...(context.trim()?{instruction_chars:[...instruction].length}:{}),conversations:[{from:'human',value:user},{from:'gpt',value:response}]};
+  const boundary=context.trim()?{instruction_chars:[...instruction].length}:{};
+  if (format==='ChatML') return {...boundary,messages:[{role:'user',content:user},{role:'assistant',content:response}]};
+  if (format==='ShareGPT') return {...boundary,conversations:[{from:'human',value:user},{from:'gpt',value:response}]};
   throw RangeError('Unknown format');
 }
 

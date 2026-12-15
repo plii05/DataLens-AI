@@ -1,9 +1,10 @@
 import json
+import subprocess
 import unittest
 from collections import Counter
 from copy import deepcopy
 
-from datalens.engine import ROOT, analyze, key
+from datalens.engine import ROOT, analyze, combine, key
 from datalens.pii import mask_text
 
 
@@ -42,3 +43,24 @@ class ProcurementDemoTests(unittest.TestCase):
         self.assertEqual(analyze(self.c,self.task)['status'], 'pass')
         self.assertEqual(Counter(row['intent'] for row in self.c['rows']),{'account':6})
         self.assertEqual(sum(row['intent']=='account' for row in self.history)+6,self.task['goals']['account'])
+
+    def test_net_new_and_trainable_counts_match_browser(self):
+        task, batch = deepcopy(self.task), deepcopy(self.c)
+        task['benchmarks'].append('甲乙丙丁戊己庚辛壬癸子丑寅')
+        task['maxPiiRows'] = None
+        batch['rows'][0]['instruction'] = 'Related ' + task['benchmarks'][0]
+        batch['rows'][1]['instruction'] = '测试' + task['benchmarks'][-1]
+        batch['rows'][2]['response'] = 'sample@example.com'
+        batch['rows'][3]['intent'] = '__review__'
+        result = analyze(batch, task)
+        self.assertEqual(result['status'], 'pass')
+        actual = combine([batch['id']], [batch], [result], task)
+        self.assertEqual(actual['steps'][0]['added'], 6)
+        self.assertEqual(actual['training']['net_new'], 2)
+        script = """import fs from 'node:fs';
+        import {analyze,portfolio} from './dist/assets/engine.js';
+        const {task,batch}=JSON.parse(fs.readFileSync(0,'utf8'));
+        console.log(JSON.stringify(portfolio([batch.id],[batch],[analyze(batch,task)],task)));"""
+        expected = subprocess.check_output(['node','--input-type=module','-e',script],cwd=ROOT,
+                                           input=json.dumps(dict(task=task,batch=batch)).encode())
+        self.assertEqual(actual, json.loads(expected))

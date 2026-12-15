@@ -20,7 +20,9 @@ These links use temporary data and leave the regular workspace untouched. The ex
 - **Simulated purchasing.** With illustrative prices and inventory on a 10,000-row sample, a $60 budget buys 1,404 new examples for $50 under coverage first or 565 for $20 under quality first. Filling all targets costs $125. Quality measures first-delivery rule compliance. It cannot establish answer correctness.
 - **Supplier history.** Compare first deliveries and rechecks, duplicate rates, evaluation overlap, sensitive flags and saved cost per new row. The three-delivery demo is simulated. The regular workspace uses your saved history.
 
-The issue CSV masks recognized sensitive data and benchmark prompts. Training exports quarantine exact and 13-token benchmark matches in both splits. The manifest lists source rows for review. ShareGPT conversations can be reimported, and Alpaca input is preserved as context.
+The issue CSV masks recognized sensitive data and benchmark prompts. Training exports quarantine exact and 13-token benchmark matches in both splits. The manifest lists source rows for review. The workbench uses `instruction_chars` to restore prompts and context in its ChatML and ShareGPT exports. Messages without a boundary marker stay intact. Alpaca input is preserved as context.
+
+Quotes use the contracted net-new count. Recommendations, cost per trainable row and remaining gaps use default filters before sampling. Check the manifest for final counts after custom filters or sampling.
 
 ![Inventory overlap, screening flags and projected cost per new row](docs/images/overview-en.png)
 

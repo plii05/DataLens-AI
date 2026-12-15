@@ -19,10 +19,11 @@ export function deliveryEvaluator(task){
   const owned=new Set((task.procurement?.history?.rows||[]).map(contentKey));
   return dataset=>{
     const seen=new Set();
-    let clean=0,duplicates=0,eligible=0,overlap=0,pii=0;
+    let clean=0,duplicates=0,eligible=0,exact=0,ngram=0,pii=0;
     for(const row of dataset.rows){
       const hit=match(row.instruction),sensitive=piiCategories(row).length>0;
-      if(hit)overlap++;
+      if(hit?.kind==='benchmark')exact++;
+      else if(hit)ngram++;
       if(sensitive)pii++;
       if(!norm(row.instruction)||!norm(row.response))continue;
       if(task.language && task.language!=='any' && norm(row.language)!==task.language)continue;
@@ -34,6 +35,6 @@ export function deliveryEvaluator(task){
       seen.add(key);
     }
     return {total:dataset.rows.length,clean,rate:dataset.rows.length?clean/dataset.rows.length:null,
-      duplicates,eligible,duplicateRate:eligible?duplicates/eligible:null,overlap,pii};
+      duplicates,eligible,duplicateRate:eligible?duplicates/eligible:null,overlap:exact+ngram,exact,ngram,pii};
   };
 }

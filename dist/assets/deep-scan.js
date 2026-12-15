@@ -1,17 +1,12 @@
 import {classifyComplexity} from './complexity.js';
-import {contentKey, norm} from './engine.js';
+import {contentKey, norm, words, grams, benchmarkMatcher} from './record-rules.js';
+export {benchmarkMatcher};
 
 import {maskText, sensitiveFields, piiCategories} from './pii.js';
 export {maskText} from './pii.js';
 
 export const ruleVersion = 'quality-scan/1.1';
 const textFields = ['instruction', 'context', 'response'];
-// Word segments for Latin scripts, individual Han characters for Chinese.
-// Lengths throughout this module are estimates, independent of model vocabulary.
-function words(text) {
-  return norm(text).match(/\p{Script=Han}|(?:(?!\p{Script=Han})[\p{L}\p{M}\p{N}])+/gu) || [];
-}
-
 function estimate(text) {
   const parts = String(text ?? '').match(/\p{Script=Han}|[A-Za-z0-9]+|[^\s]/gu) || [];
   return parts.reduce((n, part) => n + Math.ceil(part.length / 4), 0);
@@ -50,29 +45,6 @@ function jaccard(left, right) {
   let common = 0;
   for (const key of left) if (right.has(key)) common++;
   return common / (left.size + right.size - common);
-}
-
-function* grams(tokens, size) {
-  for (let i = 0; i <= tokens.length - size; i++) yield tokens.slice(i, i + size).join(' ');
-}
-
-// Compile the reference once for each scan, without the cost of a full MinHash pass.
-export function benchmarkMatcher(benchmarks=[]) {
-  const exact = new Map(), fragments = new Map();
-  benchmarks.forEach((prompt,index)=>{
-    const key=norm(prompt);
-    if (!key) return;
-    if (!exact.has(key)) exact.set(key,index);
-    for(const gram of grams(words(key),13)) if(!fragments.has(gram)) fragments.set(gram,index);
-  });
-  return instruction=>{
-    const key=norm(instruction);
-    if(exact.has(key))return {kind:'benchmark',index:exact.get(key),gram:null};
-    if(fragments.size)for(const gram of grams(words(key),13)) {
-      if(fragments.has(gram))return {kind:'ngram',index:fragments.get(gram),gram:maskText(gram)};
-    }
-    return null;
-  };
 }
 
 const combineText = row => textFields.map(k => norm(row[k])).join('\n');

@@ -78,14 +78,14 @@ export function trendView(group){
     '<p class="sub">'+t('当前只有一次交付。新批次沿用同一供应商名称后，可逐批对比。','One delivery recorded. Use the same supplier name for subsequent batches to compare them.')+'</p>';
   return '<div class="delivery-counts">'+stats.map(([key,value])=>'<div><small>'+key+'</small><b>'+value+'</b></div>').join('')+'</div>'+detail+
     table([t('首次交付 / 批次','First seen / batch'),t('验收结果','Decision'),t('合格行占比','Clean share'),
-      t('重复率','Duplicates'),t('评测命中 / 敏感行','Eval / sensitive'),t('每条净新增成本','Cost / net new')],
+      t('重复率','Duplicates'),t('完全匹配 / 片段匹配 / 敏感行','Exact / 13-gram / sensitive'),t('每条净新增成本','Cost / net new')],
       deliveries.map(x=>{
         const a=x.first,b=x.latest,changed=x.latestId!==x.root;
         const pair=(f)=>f(a)+(changed?'<br>→ '+f(b):'');
         const meter=k=>(changed?bar(a[k],true):'')+bar(b[k]);
         return td(clean(x.at.slice(0,10))+'<br><strong>'+clean(x.batch)+'</strong>',
           pair(v=>'v'+v.version+' · '+esc(tr(statuses[v.status]))),meter('rate'),meter('duplicateRate'),
-          pair(v=>v.overlap+' / '+v.pii),cost(x));
+          pair(v=>v.exact+' / '+v.ngram+' / '+v.pii),cost(x));
       }));
 }
 let selected='',profiles=[];
@@ -102,8 +102,8 @@ export function trendPane(state,through,demo){
     '<a class="btn link" href="?tour=trends#suppliers">'+t('打开三期模拟案例','Open the three-delivery example')+'</a>';
   return pane(t('逐批交付与整改','Deliveries and rechecks'),'history',demoNote+control+
     '<div id="trend-detail">'+(profiles.length?trendView(profiles[active]):empty(t('导入交付时填写供应商名称后可查看趋势。','Name the supplier when importing a delivery.')))+'</div>'+
-    '<p class="note">'+t('同一批次的新版沿用初交标准复算。合格行剔除缺字段、语言不符、批内重复、评测题或连续 13 词命中、敏感及待核实记录。重复率涵盖批内和已有库存。净新增单价取该版本最近一次保存组合的预计金额，未保存、未报价或零新增显示为 —。',
-      'Rechecks use the original criteria. Clean rows exclude missing fields, language mismatches, duplicates within a batch, benchmark and 13-gram hits, sensitive fields and pending labels. Duplicate rates include inventory. Costs use the last saved estimate for that version. A dash means no saved price or no net gain.')+'</p>');
+    '<p class="note">'+t('同一批次的新版沿用初交标准复算。评测按原始行统计，完全匹配和片段匹配不重复计数。合格行剔除缺字段、语言不符、批内重复、评测题或连续 13 词命中、敏感及待核实记录。重复率涵盖批内和已有库存。净新增单价取该版本最近一次保存组合的预计金额，未保存、未报价或零新增显示为 —。',
+      'Rechecks use the original criteria. Exact and fragment counts are mutually exclusive per submitted row. Clean rows exclude missing fields, language mismatches, duplicates within a batch, benchmark and 13-gram hits, sensitive fields and pending labels. Duplicate rates include inventory. Costs use the last saved estimate for that version. A dash means no saved price or no net gain.')+'</p>');
 }
 if(typeof document!=='undefined')document.addEventListener('change',event=>{
   if(event.target.id!=='trend-supplier')return;

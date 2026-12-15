@@ -206,7 +206,7 @@ def drafts(project, count=5, allow_remote=False, synthetic_limit=20):
                     seeds.append(candidates[result['id']]['rows'][index])
     results = {result['id']: result for result in evaluation['results']}
     selected = [ident for ident in candidates if results[ident]['status'] == 'pass']
-    gaps = combine(selected,project['datasets'],evaluation['results'],project['task'])['gaps']
+    gaps = combine(selected,project['datasets'],evaluation['results'],project['task'])['training']['gaps']
     baseline = (project['task'].get('procurement') or {}).get('history',{}).get('rows',[])
     accepted = list(baseline)
     for ident in selected:

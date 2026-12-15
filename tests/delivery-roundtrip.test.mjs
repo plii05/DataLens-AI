@@ -46,3 +46,15 @@ test('external issue CSV masks contacts, keys and benchmark text even when PII g
   for(const raw of [email,phone,key,prompt])assert.ok(!text.includes(raw));
   for(const marker of ['[EMAIL]','[PHONE]','[KEY]','[BENCHMARK]'])assert.ok(text.includes(marker));
 });
+test('ChatML round trip restores short benchmarks, Unicode and literal blank lines safely',()=>{
+  const original={...row,instruction:'📦 Can I return it?',context:'Delivered yesterday.'};
+  const chat=formatTrainingRow(original,'ChatML');
+  const [recovered]=mapRows(parseFile(JSON.stringify(chat),'sample.jsonl'),{},'en');
+  assert.equal(recovered.instruction,original.instruction);
+  assert.equal(recovered.context,original.context);
+  assert.equal(trainingPool([{row:recovered,from:{}}],{benchmarks:[original.instruction]}).records.length,0);
+  for(const extra of [{},{instruction_chars:-1},{instruction_chars:2}]){
+    const [external]=mapRows([{messages:chat.messages,...extra}]);
+    assert.equal(external.instruction,chat.messages[0].content);
+  }
+});

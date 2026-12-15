@@ -1,3 +1,4 @@
+import {deliveryEvaluator} from './delivery-metrics.js';
 import {analyze, contentKey, kinds, norm} from './engine.js';
 import {benchmarkMatcher, scanRows, ruleVersion} from './deep-scan.js';
 import {language, evidenceLabel, tr} from './locale.js';
@@ -52,7 +53,7 @@ export function supplierHistory(state, through=Infinity) {
   const profiles=new Map(), deliveries=new Set();
   for (const run of state.runs) {
     if (run.n>through) break;
-    let owned;
+    let assess;
     for (const id of run.ids) {
       const d=state.versions[id];
       if (!d || d.parent) continue;
@@ -62,23 +63,23 @@ export function supplierHistory(state, through=Infinity) {
       deliveries.add(key);
       const supplier=supplierName(d);
       if (!supplier) continue;
-      owned ??= new Set((run.task.procurement?.history?.rows||[]).map(contentKey));
-      const r=analyze(d,run.task);
-      const duplicateRows=r.excluded.duplicate+r.valid.filter(i=>owned.has(contentKey(d.rows[i]))).length;
-      const eligible=r.stages[2];
+      assess??=deliveryEvaluator(run.task);
+      const r=analyze(d,run.task),metrics=assess(d);
       const supplierKey=norm(supplier);
       let profile=profiles.get(supplierKey);
       if (!profile) {
-        profile={supplier,deliveries:0,passed:0,leakedDeliveries:0,leakedRows:0,
+        profile={supplier,deliveries:0,passed:0,leakedDeliveries:0,leakedRows:0,exact:0,ngram:0,
           duplicateRateSum:0,measuredDeliveries:0,latest:run.at,latestBatch:d.name};
         profiles.set(supplierKey,profile);
       }
       profile.deliveries++;
       if (r.status==='pass') profile.passed++;
-      if (r.excluded.overlap) profile.leakedDeliveries++;
-      profile.leakedRows+=r.excluded.overlap;
-      if (eligible) {
-        profile.duplicateRateSum+=duplicateRows/eligible;
+      if (metrics.overlap) profile.leakedDeliveries++;
+      profile.leakedRows+=metrics.overlap;
+      profile.exact+=metrics.exact;
+      profile.ngram+=metrics.ngram;
+      if (metrics.duplicateRate!=null) {
+        profile.duplicateRateSum+=metrics.duplicateRate;
         profile.measuredDeliveries++;
       }
       profile.latest=run.at;
@@ -98,9 +99,10 @@ export function supplierHistoryPane(state, through) {
     (profiles.length ? table([t('供应商','Supplier'),t('首次交付批次','First deliveries'),t('平均重复率','Mean duplicate rate'),
       t('评测题重合','Benchmark overlap'),t('一次通过率','First-pass rate')],
     profiles.map(p=>td(esc(p.supplier),p.deliveries,percent(p.meanDuplicateRate),
-      p.leakedRows+t(' 条，涉及 ',' rows across ')+p.leakedDeliveries+t(' 批',' deliveries'),
+      p.leakedRows+t(' 条，涉及 ',' rows across ')+p.leakedDeliveries+t(' 批',' deliveries')+
+        '<br><small>'+t('完全匹配 ','Exact ')+p.exact+' · '+t('片段匹配 ','13-gram ')+p.ngram+'</small>',
       percent(p.firstPassRate)+' ('+p.passed+'/'+p.deliveries+')'))) : empty(t('导入时填写供应商名称，即可积累该供应商的验收记录。','Name a supplier when importing a delivery to start its track record.'))) +
-    '<p class="note">'+t('每批按首次交付时的标准统计一次。重复率按批取平均，分母是字段完整且语言符合要求的行数，重复包括批内和历史库精确重复。评测题重合统计去重后与完整评测题一致的样本。','Each delivery is assessed once under its original requirements. Duplicate rates include exact in-batch and inventory matches among complete, language-matching rows, averaged across measurable batches. Benchmark counts refer to distinct usable rows matching complete prompts.')+'</p>');
+    '<p class="note">'+t('每批按首次交付时的标准统计一次。重复率按批取平均，分母是字段完整且语言符合要求的行数，重复包括批内和历史库精确重复。评测命中按原始交付行统计，完全匹配优先于连续 13 词元片段匹配，每行只计一次。','Each delivery is assessed once under its original requirements. Duplicate rates include exact in-batch and inventory matches among complete, language-matching rows, averaged across measurable batches. Each submitted row counts once, with exact matches taking precedence over 13-gram hits.')+'</p>');
 }
 
 export function supplierRiskNotice(state, through) {

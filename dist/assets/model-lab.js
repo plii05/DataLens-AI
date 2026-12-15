@@ -73,7 +73,7 @@ export function modelPage(ds, rs, run, mix, archived = false) {
   if (active?.key !== key) {
     active?.controller?.abort();
     const ctx = active = {key,ds,rs,ids,run,archived,candidate:ds[0]?.id,local:document.querySelector('meta[name=datalens-runtime]').content === 'local',
-      gaps:portfolio(ids,ds,rs,run.task).gaps,status:null,busy:false,result:null,notice:''};
+      gaps:portfolio(ids,ds,rs,run.task).training.gaps,status:null,busy:false,result:null,notice:''};
     changeJudge(ctx,'demo');
     if (ctx.local && !archived) {
       fetch('./api/model-lab').then(res => res.ok ? res.json() : {available:false})

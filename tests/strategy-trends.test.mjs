@@ -33,7 +33,7 @@ test('quality excludes flagged rows only once and separates owned rows from defe
   const bad={...row,instruction:'Secret question',response:'somebody@example.com'};
   const assess=deliveryEvaluator({benchmarks:[bad.instruction],language:'en',procurement:{history:{rows:[row]}}});
   const r=assess({rows:[row,row,bad,{...row,response:''}]});
-  assert.deepEqual(r,{total:4,clean:1,rate:.25,duplicates:2,eligible:3,duplicateRate:2/3,overlap:1,pii:1});
+  assert.deepEqual(r,{total:4,clean:1,rate:.25,duplicates:2,eligible:3,duplicateRate:2/3,overlap:1,exact:1,ngram:0,pii:1});
   assert.equal(assess({rows:[]}).rate,null);
 });
 test('trend follows independent deliveries, separates rechecks and respects archive cutoffs',()=>{

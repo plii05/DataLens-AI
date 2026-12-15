@@ -1,6 +1,6 @@
 import {tour} from './demo-tour.js';
 import {language, tr} from './locale.js';
-import {contentKey} from './engine.js';
+import {contentKey,trainingCheck} from './record-rules.js';
 import {badge, esc, pane, table, td} from './ui.js';
 
 const t = (zh, en) => language() === 'en' ? en : zh;
@@ -134,30 +134,39 @@ function additionalCounts() {
   const useHistory = history && reference===history.id;
   if (reference!==EMPTY_REFERENCE && !useHistory && (!baseline || !baseResult)) return null;
   const referenceRows = useHistory ? history.rows : (baseResult?.valid ?? []).map(i => baseline.rows[i]);
-  const seen = new Set(referenceRows.map(contentKey));
+  const seen = new Set(referenceRows.map(contentKey)),check=trainingCheck(purchaseTask);
   const lookup = new Map(datasets.map(d => [d.id,d]));
   return new Map(results.map(r => {
     const d = lookup.get(r.id);
-    const added = r.valid.reduce((n,i) => n + Number(!seen.has(contentKey(d.rows[i]))), 0);
-    return [r.id,added];
+    let added=0,trainable=0;
+    for(const i of r.valid){
+      const row=d.rows[i];
+      if(seen.has(contentKey(row)))continue;
+      added++;
+      if(!check(row).reason)trainable++;
+    }
+    return [r.id,{added,trainable}];
   }));
 }
 
-function decisionResults(d, r, extra) {
+function decisionResults(d, r, counts) {
+  const extra=counts?.added,trainable=counts?.trainable;
   const terms=settlementQuote(d,purchaseTask,purchaseVersions);
   const packagePrice=priceOf(d,purchaseTask,purchaseVersions);
   const full=d.scope==='full';
   const amount=full ? settlementAmount(terms,extra) : null;
   const target=numericValue(session.budget);
   const minYield=numericValue(session.minYield,100);
-  const {decision}=assessOffer(r,amount,target,minYield,extra??null);
+  const {decision}=assessOffer(r,amount,target,minYield,trainable??null);
   return {
     packageUnit: money(full && packagePrice!=null && r.stages[0] ? packagePrice/r.stages[0] : null),
     usableUnit:money(full && amount!=null && r.valid.length ? amount/r.valid.length : null),
     added: extra==null ? '—' : number(extra),
+    trainable: trainable==null?'—':number(trainable),
+    trainingUnit: money(trainable>0 && amount!=null ? amount/trainable : null),
     amount:money(amount),
     incremental:money(extra>0 && amount!=null ? amount/extra : null),
-    verdict:extra===0 && r.status==='pass' && full?t('无新增，暂不采购','No gain · skip'):offerLabel(decision)
+    verdict:trainable===0 && r.status==='pass' && full?t('无可训练新增，暂不采购','No trainable gain · skip'):offerLabel(decision)
   };
 }
 
@@ -197,10 +206,10 @@ function settings() {
   const historyOption = history ? '<option value="'+esc(history.id)+'" '+(history.id===reference?'selected':'')+'>'+esc(history.name)+'</option>' : '';
   const options = historyOption + datasets.map(d=>'<option value="'+esc(d.id)+'" '+(reference===d.id?'selected':'')+'>'+esc(d.name)+' · v'+Number(d.version)+'</option>').join('');
   return '<div class="proc-settings">'+
-    field(t('每条净新增成本上限','Net-new unit cost ceiling'),offerInput('budget',session.budget))+
+    field(t('每条可训练新增成本上限','Cost ceiling per trainable gain'),offerInput('budget',session.budget))+
     field(t('最低有效率（%）','Minimum usable yield (%)'),offerInput('minYield',session.minYield,100))+
     field(t('对照批次（计算新增成本）','Reference batch for incremental cost'),'<select data-p-reference><option value="">'+t('选择对照批次','Choose a reference')+'</option><option value="'+EMPTY_REFERENCE+'" '+(reference===EMPTY_REFERENCE?'selected':'')+'>'+t('从零采购（没有历史数据）','Start from zero (no owned records)')+'</option>'+options+'</select>')+
-    '</div><p class="note">'+t('两种结算方式都按净新增单价判断。未选对照或没有新增时不推荐采购。需整改批次仅展示原始交付的试算值，整改预测见决策总览。','Both quotes use cost per net-new row. No recommendation without a reference and a positive gain. Blocked batches show original delivery estimates. See the overview for cleanup projections.')+'</p>';
+    '</div><p class="note">'+t('报价按合同结算，建议按默认过滤后、采样前的可训练新增单价判断。未选对照或没有可训练新增时不推荐采购。需整改批次仅展示原始交付的试算值，整改预测见决策总览。','Advice uses cost per trainable gain after default filters, before sampling. Payment follows the contract. Choose a reference to assess the gain. Blocked batches show original delivery estimates. See the overview for cleanup projections.')+'</p>';
 }
 
 export function procurementPage(ds, rs, mode, task={}, versions={}) {
@@ -210,13 +219,13 @@ export function procurementPage(ds, rs, mode, task={}, versions={}) {
   if (reference!==EMPTY_REFERENCE && !ds.some(d=>d.id===reference) && reference!==task.procurement?.history?.id) reference=task.procurement?.history?.id||'';
   const byId = new Map(rs.map(r=>[r.id,r]));
   addedCounts = additionalCounts();
-  const headings = [t('批次 / 来源','Batch / source'),tr('决策'),t('有效 / 交付','Usable / delivered'),t('报价与结算方式','Quote and terms'),t('整包单价（按交付量）','Package price / delivered'),t('净新增条数','Net-new records'),t('预计结算金额','Estimated payment'),t('每条可用成本','Cost / usable'),t('每条净新增成本','Cost / net-new record'),t('采购建议','Advice')];
+  const headings = [t('批次 / 来源','Batch / source'),tr('决策'),t('有效 / 交付','Usable / delivered'),t('报价与结算方式','Quote and terms'),t('整包单价（按交付量）','Package price / delivered'),t('净新增 / 可训练','Net new / trainable'),t('预计结算金额','Estimated payment'),t('每条可用成本','Cost / usable'),t('净新增单价 / 可训练单价','Unit cost · net new / trainable'),t('采购建议','Advice')];
   const currency=task.procurement?.currency;
   if(currency) headings[6]+=' ('+currency+')';
   const rows = ds.map((d,index) => {
     const r=byId.get(d.id), values=decisionResults(d,r,addedCounts?.get(d.id));
     const output=k=>'<span data-p-cell="'+k+'">'+esc(values[k])+'</span>';
-    return td('<strong>'+esc(d.name)+'</strong> · v'+Number(d.version)+'<br><small>'+esc(d.source)+'</small>',badge(r.status,mode),number(r.valid.length)+' / '+number(r.stages[0])+'<br><small>'+percent(ratio(r.valid.length,r.stages[0]))+'</small>','<div class="proc-terms" data-p-id="'+esc(d.id)+'">'+termEditor(d)+'</div>',output('packageUnit'),output('added'),output('amount'),output('usableUnit'),output('incremental'),output('verdict')).replace('<tr>','<tr data-quote-index="'+index+'">');
+    return td('<strong>'+esc(d.name)+'</strong> · v'+Number(d.version)+'<br><small>'+esc(d.source)+'</small>',badge(r.status,mode),number(r.valid.length)+' / '+number(r.stages[0])+'<br><small>'+percent(ratio(r.valid.length,r.stages[0]))+'</small>','<div class="proc-terms" data-p-id="'+esc(d.id)+'">'+termEditor(d)+'</div>',output('packageUnit'),output('added')+' / '+output('trainable'),output('amount'),output('usableUnit'),output('incremental')+' / '+output('trainingUnit'),output('verdict')).replace('<tr>','<tr data-quote-index="'+index+'">');
   });
   const profiles = ds.map(d=>profile(d,byId.get(d.id))).join('');
   return '<div id="procurement">'+pane(t('采购条件','Purchase criteria'),'gear',settings())+

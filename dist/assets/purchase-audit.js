@@ -50,7 +50,18 @@ export function receiptLines(receipt) {
       ' · '+t('每条净新增成本 ','Cost per net-new row ')+(receipt.cost_per_net_new==null?'—':cost(receipt.cost_per_net_new))];
 }
 
-export function receiptPane(receipt,run) {
+export function pricedForecast(training,receipt){
+  return {...training,cost_per_net_new:training.net_new && receipt.total_cost!=null
+    ? receipt.total_cost/training.net_new:null};
+}
+
+export function forecastLine(training,receipt){
+  const {net_new,cost_per_net_new:unit}=pricedForecast(training,receipt);
+  return t('默认过滤后、采样前预计可训练新增 ','Estimated trainable gain after default filtering, before sampling ')+net_new+
+    ' · '+t('每条可训练新增成本 ','Cost per trainable gain ')+(unit==null?'—':money(unit)+' '+(receipt.currency||''));
+}
+
+export function receiptPane(receipt,run,training) {
   if(!receipt.batches.length)return '';
   const rows=receipt.batches.map(b=>td(esc(b.key)+' · v'+Number(b.version),
     b.quote==null?'—':b.quote.mode==='package'?t('整包','Package'):t('阶梯','Tiered'),
@@ -59,6 +70,7 @@ export function receiptPane(receipt,run) {
     '<p class="sub">'+t('按加入顺序扣除库存与前序批次的重复记录。采样和验证集切分不会改变报价。','Inventory and earlier batches take precedence. Sampling and validation do not change the payment.')+'</p>'+
     table([t('批次','Batch'),t('结算方式','Terms'),t('重合','Overlap'),t('净新增','Net new'),t('预计支出','Spend')],rows)+
     '<p class="receipt-total">'+esc(receiptLines(receipt)[1])+'</p>'+
+    (training?'<p data-training-forecast>'+esc(forecastLine(training,receipt))+'</p>':'')+
     '<p class="note">'+(receipt===run.purchase?t('沿用保存组合时的报价。再次保存组合可按当前报价重新结算。','Using the saved quote snapshot. Save the mix again to use current prices.'):
       t('使用当前报价。保存组合可保留报价和结算明细。','Uses current quotes. Save this mix to preserve its prices and payment details.'))+'</p>');
 }

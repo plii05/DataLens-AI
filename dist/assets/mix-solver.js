@@ -1,6 +1,7 @@
 import {deliveryEvaluator,originalVersion} from './delivery-metrics.js';
-import {forecastDelivery,receiptLines} from './purchase-audit.js';
-import {contentKey,norm} from './engine.js';
+import {forecastDelivery,receiptLines,forecastLine} from './purchase-audit.js';
+import {portfolio} from './engine.js';
+import {contentKey,norm,trainingCheck} from './record-rules.js';
 import {language} from './locale.js';
 import {esc,pane,table,td,intent} from './ui.js';
 import {settlementQuote,settlementAmount,numericValue} from './procurement.js';
@@ -22,7 +23,7 @@ export function isRectified(dataset,versions={}) {
 // Freeze inputs once per sandbox visit. For small cases enumerate each subset once;
 // adjusting only the budget then scans cached scenarios without rescanning any rows.
 function buildScenarios(datasets,results,task,prices,rectified,includeRectified,versions) {
-  const assess=deliveryEvaluator(task), rates=new Map();
+  const assess=deliveryEvaluator(task),check=trainingCheck(task),rates=new Map();
   const goals=Object.keys(task.goals), category=new Map(goals.map((k,i)=>[k,i]));
   const caps=goals.map(k=>task.goals[k]), weights=goals.map(k=>task.weights[k]);
   const weightSum=weights.reduce((a,b)=>a+b,0);
@@ -30,7 +31,8 @@ function buildScenarios(datasets,results,task,prices,rectified,includeRectified,
   function encode(row) {
     const key=contentKey(row);
     if(!contentIds.has(key)) contentIds.set(key,contentIds.size);
-    return [contentIds.get(key),category.get(norm(row.intent)) ?? -1];
+    const {scene,reason}=check(row);
+    return [contentIds.get(key),reason?-1:(category.get(scene)??-1),!reason];
   }
   const history=(task.procurement?.history?.rows || []).map(encode);
   const byId=new Map(results.map(r=>[r.id,r])),candidates=[],excluded=[],excludedRevisions=[];
@@ -61,15 +63,18 @@ function buildScenarios(datasets,results,task,prices,rectified,includeRectified,
     return {score,completion,gaps:Object.fromEntries(goals.map((k,i)=>[k,Math.max(0,caps[i]-counts[i])]))};
   }
   const historyCount=add(history).length;
-  const initial=measure(),empty={ids:[],steps:[],cost:0,netNew:0,quality:null,...initial};
+  const initial=measure(),empty={ids:[],steps:[],cost:0,netNew:0,trainable:0,usableUnit:null,quality:null,...initial};
   function append(candidate,cost,changes) {
     const amount=settlementAmount(candidate.quote,changes.length);
-    return {id:candidate.id,added:changes.length,cost:amount,total:cost+amount};
+    const trainable=changes.reduce((n,item)=>n+Number(item[2]),0);
+    return {id:candidate.id,added:changes.length,trainable,cost:amount,total:cost+amount};
   }
   function choice(steps) {
     const netNew=steps.reduce((sum,s)=>sum+s.added,0);
     const quality=netNew?steps.reduce((sum,s)=>sum+s.added*rates.get(s.id),0)/netNew:null;
-    return {ids:steps.map(s=>s.id),steps:[...steps],netNew,quality,cost:steps.at(-1)?.total??0,...measure()};
+    const trainable=steps.reduce((n,s)=>n+s.trainable,0),cost=steps.at(-1)?.total??0;
+    return {ids:steps.map(s=>s.id),steps:[...steps],netNew,quality,cost,trainable,
+      usableUnit:trainable?cost/trainable:null,...measure()};
   }
   const exact=candidates.length<=8, scenarios=[empty];
   if(exact) {
@@ -273,6 +278,7 @@ function strategyCards(){
     return '<button type="button" class="strategy-card" data-act="choose-strategy" data-mode="'+mode+'" aria-pressed="'+(mode===modeValue)+'">'+
       '<strong>'+label+'<span>'+esc(s.ids.map(id=>keys.get(id)).join(' + ')||'—')+'</span></strong>'+
       '<b>'+money(s.cost)+' '+currency+'</b><small>'+t('净新增 ','Net new ')+s.netNew+' · '+t('初交质量 ','Quality ')+(s.quality==null?'—':percent(s.quality))+'</small>'+
+      '<small>'+t('可训练新增 ','Trainable gain ')+s.trainable+' · '+t('单价 ','Unit cost ')+(s.usableUnit==null?'—':money(s.usableUnit)+' '+currency)+'</small>'+
       '<span class="strategy-track"><i style="width:'+percent(s.score)+'"></i></span>'+
       '<small>'+t('加权覆盖 ','Coverage ')+percent(s.score)+'</small>'+
       '<small>'+esc(issues.length?t('仍缺 ','Gaps ')+issues.join(' · '):t('全部达标','All targets met'))+'</small>'+
@@ -296,10 +302,10 @@ function sandboxResult() {
   const limitWarning=modeValue==='full'&&budget!=null&&last.cost>budget+1e-9?
     '<p class="callout">'+t('补齐方案超出当前预算 ','Plan exceeds the current budget by ')+spend(last.cost-budget)+'</p>':'';
   const summary=limitWarning+'<div class="sandbox-metrics"><div><small>'+t('预计支出','Estimated spend')+'</small><b>'+spend(last.cost)+'</b></div><div><small>'+
-    t('加权场景覆盖','Weighted coverage')+'</small><b>'+percent(last.score)+'</b><small>'+t('已有','Owned')+' '+percent(last.initial.score)+'</small></div></div>'+
+    t('可训练数据加权覆盖','Weighted trainable coverage')+'</small><b>'+percent(last.score)+'</b><small>'+t('已有','Owned')+' '+percent(last.initial.score)+'</small></div></div>'+
     '<p><strong>'+esc(names(last.ids)||t('无需新增采购','No purchase selected'))+'</strong></p><p>'+esc(gaps?t('剩余缺口','Remaining gaps')+' · '+gaps:t('全部目标已覆盖','All targets covered'))+'</p>';
-  const steps=last.steps.length?table([t('批次','Batch'),t('净新增','Net new'),t('本批结算额','Batch cost'),t('每条新增成本','Cost / net new')],
-    last.steps.map(s=>td(esc(names([s.id])),String(s.added),spend(s.cost),s.added?spend(s.cost/s.added):'—'))):'';
+  const steps=last.steps.length?table([t('批次','Batch'),t('计费净新增','Net new'),t('可训练新增','Trainable gain'),t('本批结算额','Batch cost'),t('每条可训练新增成本','Cost per trainable gain')],
+    last.steps.map(s=>td(esc(names([s.id])),String(s.added),String(s.trainable),spend(s.cost),s.trainable?spend(s.cost/s.trainable):'—'))):'';
   const exclusion=[last.excluded.length?t('未通过验收、交付不完整或缺少报价','Ineligible, incomplete or unpriced')+' · '+names(last.excluded):'',
     last.excludedRevisions.length?t('已排除整改批次','Rectified batches excluded')+' · '+names(last.excludedRevisions):''].filter(Boolean);
   const pending=last.ids.filter(id=>plan.simulated.includes(id));
@@ -337,7 +343,7 @@ export function solverPane(ds,rs,run,mix,versions,archived,guide=false) {
     '<input id="solver-slider" type="range" aria-label="'+t('调整预算上限','Adjust budget limit')+'" min="0" max="'+Math.max(1,Math.ceil(plan.maxBudget),Number(budgetValue)||0)+'" step="any" value="'+esc(budgetValue)+'">'+
     '<label class="checks"><input type="checkbox" id="solver-rectified" '+(includeRectified?'checked':'')+'>'+t('允许纳入整改后通过验收的批次','Include rectified batches that passed review')+'</label>'+
     '<label class="checks"><input type="checkbox" id="solver-preclean" '+(simulateCleaning?'checked':'')+'>'+t('按系统预清洗结果测算','Simulate pre-cleaning')+'</label>'+
-    '<p class="note">'+t('报价沿用「采购对比」中的结算方式。已有数据和先前批次中的重复样本不计入净新增。','Uses the settlement terms in Procurement. Net new excludes records already owned or assigned to an earlier batch.')+'</p></div>';
+    '<p class="note">'+t('按合同对去重后的净新增结算。覆盖和可训练单价按默认导出过滤后、采样前估计。调整导出过滤或权重后，请核对实际交付量。','Net-new records determine charges. Coverage and unit cost use default export filters before sampling. Check final delivery counts after changing filters or weights.')+'</p></div>';
   return pane(t('采购组合推演','Purchase simulator'),'compare','<div class="sandbox-layout">'+controls+
     '<div id="solver-result" class="sandbox-result" aria-live="polite">'+sandboxResult()+'</div></div><p class="note">'+t(
       '每种组合先扣除库存和批次间的重复样本，再按净新增条数重算阶梯价。可选批次不超过 8 个时缓存全部组合供滑块筛选。更多批次用贪心近似，质量优先逐轮比较初交质量，另两种策略按单位新增成本带来的覆盖提升选择。',
@@ -372,10 +378,12 @@ export function updateSandbox(input) {
 export const proposedMix=()=>last?.ids?.slice()??null;
 
 export function decisionSummary(run,datasets,results,receipt) {
+  const selected=receipt.batches.map(b=>b.id);
+  const {training}=portfolio(selected,datasets,results,run.task);
   const returned=results.filter(r=>r.status==='block').map(r=>datasets.find(d=>d.id===r.id).name);
   return [
-    ...receiptLines(receipt),
-    t('各场景剩余缺口率','Remaining scenario gaps')+' · '+Object.entries(receipt.remaining_gaps).map(([k,n])=>intent(k)+' '+percent(n/run.task.goals[k])).join(' · '),
+    ...receiptLines(receipt),forecastLine(training,receipt),
+    t('可训练数据剩余缺口率','Remaining trainable gaps')+' · '+Object.entries(training.gaps).map(([k,n])=>intent(k)+' '+percent(n/run.task.goals[k])).join(' · '),
     t('需附整改退回清单','Attach remediation notices for')+' · '+(returned.join(' · ')||t('无','None'))
   ];
 }

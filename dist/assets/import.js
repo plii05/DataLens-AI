@@ -45,7 +45,7 @@ export function mapRows(rows,map={},defaultLang='', preserveMissingIntent=false)
     let prompt=paired?string(messages.at(-2).content):'', context='';
     // Only separate a packed context at a known code-point boundary. Arbitrary
     // blank lines in a third-party prompt are part of the original prompt.
-    if(share && Number.isSafeInteger(r.instruction_chars) && r.instruction_chars>0){
+    if(paired && Number.isSafeInteger(r.instruction_chars) && r.instruction_chars>0){
       const chars=Array.from(prompt),tail=chars.slice(r.instruction_chars).join('');
       if(tail.startsWith('\n\n')){
         context=tail.slice(2);

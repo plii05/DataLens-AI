@@ -61,3 +61,14 @@ test('comparison quotes a net-new delivery against owned history and retains a p
     assert.ok(html.includes('data-p-cell="'+name+'">'+value+'</span>'));
   }
 });
+
+test('filters do not change the invoice but do affect cost per trainable row',()=>{
+  const benchmark='one two three four five six seven eight nine ten eleven twelve thirteen';
+  const rows=['safe','extra '+benchmark].map(instruction=>({instruction,response:'r'}));
+  const d={...batch,scope:'full',rows};
+  const task={benchmarks:[benchmark],procurement:{history:{id:'owned',name:'Owned',rows:[]},quotes:{x:12}}};
+  const html=procurementPage([d],[pass],'selection',task);
+  for(const [key,value] of Object.entries({added:2,trainable:1,amount:12,incremental:6,trainingUnit:12})){
+    assert.ok(html.includes('data-p-cell="'+key+'">'+value+'</span>'));
+  }
+});

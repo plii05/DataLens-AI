@@ -1,5 +1,13 @@
 # 更新记录 / Changelog
 
+## 主分支修复 / Fixes on main
+
+- 预算推荐和补采缺口按默认过滤后的可训练数量计算，保留原有合同计价和已保存的报价。
+- ChatML 重新导入时根据导出标记恢复指令和上下文，短评测题可独立匹配。
+- 供应商历史和逐批趋势按原始交付行统一统计精确和连续 13 词元命中。
+
+Purchase recommendations now use default training eligibility while quotes retain contracted quantities. ChatML reimports restore the prompt boundary. Supplier history and trends count each matching row once across exact and 13-token matches.
+
 ## 1.2.0 · 2026-12-15
 
 - 常规问题 CSV 脱敏，训练和验证文件强制隔离精确与连续 13 词元匹配。离线校验器核对隔离清单与逐条来源。

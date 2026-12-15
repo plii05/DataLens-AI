@@ -59,7 +59,7 @@ test('sliding budget and rectification eligibility change coverage and charges; 
   assert.deepEqual(below.ids,['a']);
   const cover=solvePurchase(ds,rs,task,rates,{budget:6});
   assert.equal(cover.full,true);
-  assert.deepEqual(cover.steps,[{id:'a',added:1,cost:1,total:1},{id:'b2',added:2,cost:5,total:6}]);
+  assert.deepEqual(cover.steps,[{id:'a',added:1,trainable:1,cost:1,total:1},{id:'b2',added:2,trainable:2,cost:5,total:6}]);
   const blocked=solvePurchase(ds,rs,task,rates,{mode:'full',includeRectified:false});
   assert.deepEqual(blocked.excludedRevisions,['b2']);
   assert.equal(blocked.gaps.x,2);

@@ -1,5 +1,6 @@
 """Run the actual static app against a temporary loopback server and verify downloads."""
 import argparse
+from csv import reader
 import json
 import os
 import sys
@@ -184,9 +185,20 @@ def exercise(page, url, screenshots):
     path = download('[data-download-training]')
     verify(path)
     with ZipFile(path) as archive:
-        filters = json.loads(archive.read('dataset_manifest.json'))['export_filters']
+        manifest = json.loads(archive.read('dataset_manifest.json'))
+        filters = manifest['export_filters']
         assert filters['benchmark_review'][0]['kind'] == 'ngram'
         assert bench.encode() not in archive.read('train.jsonl') + archive.read('val.jsonl')
+    locate('.mix-footer [data-act="report"]').click()
+    report = json.loads(download('#modal [data-act="json"]').read_text())
+    projected = report['portfolio']['training']
+    assert projected['gaps'] == manifest['delivery']['remaining_gaps']
+    assert projected['net_new'] == manifest['delivery']['net_new']
+    assert report['purchase']['net_new'] == projected['net_new'] + 1
+    gaps = download('[data-act="gapcsv"]').read_text(encoding='utf-8-sig')
+    rows = list(reader(gaps.splitlines()))[1:]
+    assert {row[2]: int(row[5]) for row in rows} == projected['gaps']
+    assert all(int(row[4]) == projected['counts'].get(row[2], 0) for row in rows)
     page.goto(url + '#overview')
     deliver('SensitiveExample', ['Send to demo@example.org', bench])
     page.goto(url + '#issues')
