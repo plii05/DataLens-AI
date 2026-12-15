@@ -1,6 +1,8 @@
+import {validationPane} from './validation.js';
+import {trendPane,trendExample} from './supplier-trends.js';
 import {tour, tourNext, demoWorkspace} from './demo-tour.js';
 import {explicitRecords,supportingRecords,citationLink,recordEvidence} from './record-evidence.js';
-import {supplierFeedbackPane,downloadSupplierFeedback,supplierHistoryPane,supplierRiskNotice,supplierInput,supplierName} from './supplier.js';
+import {issueCSV,supplierFeedbackPane,downloadSupplierFeedback,supplierHistoryPane,supplierRiskNotice,supplierInput,supplierName} from './supplier.js';
 import {appliedReceipt,purchaseReceipt,receiptLines,receiptPane} from './purchase-audit.js';
 import {trainingPanel} from './training-export.js';
 import {complexityGoalFields,readComplexityGoals} from './complexity-form.js';
@@ -20,8 +22,8 @@ import {icon,esc,btn,mark,badge,pane,empty,intent,date,runName,table,td,download
 const $=s=>document.querySelector(s), root=$('#root'), modal=$('#modal');
 let useSavedPrices=true;
 let state,run,ds,rs,archive=null,menu=false,busy=false,query='',statusFilter='',issueKey='',issueType='overlap',issuePage=0,mix=[],mixAt='',qa=[],qaAt='',focusRestore=null,toastTimer;
-const nav=[['overview',"决策总览",'dashboard'],['compare',"候选对比",'compare'],['issues',"问题与复检",'audit'],['mix',"组合补数",'mix'],['qa',"证据问答",'chat'],['runs',"运行档案",'history'],['quality','深度质检','audit'],['procurement','采购对比','chart'],['models','模型评估','flask']];
-const subtitles={quality:'检查原始记录，预览清洗结果并按版本复检。',procurement:'比较批次的质量、覆盖和单位成本。',models:'评估回答质量，探索语义主题，按覆盖缺口生成草稿。',overview:"查看当前任务的筛选结果、质量证据与候选决策。",compare:"在同一套标准下比较每个数据版本，查看证据和评分依据。",issues:"定位到原始记录，保留交付版本，再按原标准复检。",mix:"按选择顺序合并合格候选，计算独立贡献与剩余缺口。",qa:"根据当前运行的实测指标与记录，查询每项结论的依据。",runs:"查看历史任务、候选版本与当时使用的验收标准。"};
+const nav=[['overview',"决策总览",'dashboard'],['compare',"候选对比",'compare'],['issues',"问题与复检",'audit'],['mix',"组合补数",'mix'],['qa',"证据问答",'chat'],['runs',"运行档案",'history'],['quality','深度质检','audit'],['procurement','采购对比','chart'],['models','模型评估','flask'],['suppliers','供应商趋势','history'],['validation','公开数据验证','chart']];
+const subtitles={suppliers:'按首次交付比较质量、复检与净新增成本。',validation:'核对 SQuAD 真实样本的质检结果与模拟采购方案。',quality:'检查原始记录，预览清洗结果并按版本复检。',procurement:'比较批次的质量、覆盖和单位成本。',models:'评估回答质量，探索语义主题，按覆盖缺口生成草稿。',overview:"查看当前任务的筛选结果、质量证据与候选决策。",compare:"在同一套标准下比较每个数据版本，查看证据和评分依据。",issues:"定位到原始记录，保留交付版本，再按原标准复检。",mix:"按选择顺序合并合格候选，计算独立贡献与剩余缺口。",qa:"根据当前运行的实测指标与记录，查询每项结论的依据。",runs:"查看历史任务、候选版本与当时使用的验收标准。"};
 const route=()=>nav.find(n=>n[0]===location.hash.slice(1))?.[0]||'overview';
 const dsBy=id=>ds.find(d=>d.id===id), rBy=id=>rs.find(r=>r.id===id);
 function toast(s){$('#toast').textContent=s;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('#toast').textContent='',4500);}
@@ -69,7 +71,7 @@ async function openProcurementDemo() {
   demo.task.procurement.settlements=settlements;
   await commit(demo.task,demo.datasets.map(d=>d.id),'打开采购案例',demo.datasets);
 }
-async function start(){try{state=tour?demoWorkspace(await procurementDemo(),tour):await loadState();if(!state){const demo=await procurementDemo();
+async function start(){try{state=tour==='trends'?trendExample(await procurementDemo()):tour?demoWorkspace(await procurementDemo(),tour):await loadState();if(!state){const demo=await procurementDemo();
     state={revision:0,versions:Object.fromEntries(demo.datasets.map(d=>[d.id,d])),runs:[]};appendRun(state,demo.task,demo.datasets.map(d=>d.id),'打开采购案例');
     try{await saveState(state,0);}catch(e){const existing=await loadState();if(!existing)throw e;state=existing;}}
     compute();render();if(tour)await enterTour();if(!tour && storageLabel==='本机 SQLite'){try{modelAvailable=(await (await fetch('./api/assistant')).json()).configured;if(route()==='qa')view();}catch{modelAvailable=false;}}}catch(e){root.innerHTML='<div class="boot">'+empty(tr("载入失败：")+e.message)+btn(tr("重新载入"),'reload')+'</div>';}}
@@ -93,7 +95,7 @@ function render(){
   const navLink=([id,label,ic])=>`<a href="#${id}" ${id===page?'class="active" aria-current="page"':''}>${icon(ic)}<span>${tr(label)}</span>${id==='issues'&&overlap?'<small>'+overlap+'</small>':''}</a>`;
   const demoLink=page==='overview' && !run.task.procurement?.settlements && !archive && ds.length>0 ? btn(tr('打开采购案例'),'open-procurement-demo','book') : '';
   const createTask=page==='overview'?btn(tr('新建采购任务'),'new-task','plus'):'';
-  const controls=tour?'<a class="btn" href="./#overview">'+tr('返回我的工作台')+'</a>':archive?btn(tr('返回最新运行'),'latest','history','primary'):demoLink+createTask+btn(tr('需求设置'),'task','gear')+btn(tr('导入数据'),'import','upload','primary');
+  const controls=['suppliers','validation'].includes(page)&&!tour&&!archive?'':tour?'<a class="btn" href="./#overview">'+tr('返回我的工作台')+'</a>':archive?btn(tr('返回最新运行'),'latest','history','primary'):demoLink+createTask+btn(tr('需求设置'),'task','gear')+btn(tr('导入数据'),'import','upload','primary');
   document.title='DataLens AI · '+tr('数据决策工作台');
   root.innerHTML=`<div class="app"><aside class="side ${menu?'open':''}">
     <a class="brand" href="#overview"><img src="./assets/brand.svg" alt=""><span>DataLens <b>AI</b></span></a>
@@ -110,12 +112,12 @@ function render(){
   view();
 }
 function view(){const p=route();
- if(!ds.length && p!=='runs'){
+ if(!ds.length && !['runs','suppliers','validation'].includes(p)){
    const add=archive?'':btn(tr('导入首批交付数据'),'import','upload','primary');
    $('#view').innerHTML=pane(tr('正在进行的数据采购任务'),'target','<h3>'+esc(taskLabel(run.task))+'</h3><p>'+tr('已设置采购需求，目前还没有待验收的数据集。')+'</p>')+pane(tr('等待供应商交付'),'stack','<p>'+tr('验收标准已保存。导入第一批数据后，即可查看质检和采购结果。')+'</p>'+add)+supplierHistoryPane(state,run.n);
    return;
  }
- $('#view').innerHTML=({overview,compare,issues,mix:mixView,qa:qaView,runs,quality:()=>qualityPage(ds,run,!!archive),procurement:()=>procurementPage(ds,rs,run.task.mode,run.task,state.versions)+supplierHistoryPane(state,run.n),models:()=>modelPage(ds,rs,run,mix,!!archive)}[p])();}
+ $('#view').innerHTML=({overview,compare,issues,suppliers:()=>trendPane(state,run.n,tour==='trends'),validation:validationPane,mix:mixView,qa:qaView,runs,quality:()=>qualityPage(ds,run,!!archive),procurement:()=>procurementPage(ds,rs,run.task.mode,run.task,state.versions)+supplierHistoryPane(state,run.n),models:()=>modelPage(ds,rs,run,mix,!!archive)}[p])();}
 function candidateSummary(parts) {
   const total = parts.reduce((sum, part) => sum + part.count, 0);
   let offset = 0;
@@ -175,7 +177,7 @@ function issues(){
  const fs=("<div class=\"filters\"><select id=\"issue-key\" aria-label=\""+tr("筛选候选")+"\">")+option('',tr("全部候选"),issueKey)+ds.map(x=>option(x.key,x.key+' · '+x.name,issueKey)).join('')+("</select><select id=\"issue-type\" aria-label=\""+tr("问题类型")+"\">")+option('',tr("所有问题"),issueType)+Object.entries(kinds).map(([k,v])=>option(k,tr(v),issueType)).join('')+("</select><span class=\"sub\">"+tr("共 "))+fmt(pairs.length)+(tr(" 条")+"</span></div>");
  const risk=ds.filter(x=>rBy(x.id).excluded.overlap>0);const vt=ds.filter(x=>x.parent);
  const fix=risk.map(x=>'<div class="dec-row">'+mark(x.key)+'<div><b>'+esc(x.name)+' · v'+x.version+'</b><p>'+rBy(x.id).hitPrompts+tr(" 条重合指令，涉及 ")+rBy(x.id).excluded.overlap+(tr(" 条可用记录")+"</p></div>")+buttonD(tr("生成整改版本"),'fix',x.id,'audit','')+'</div>').join('');
- return supplierFeedbackPane(ds)+pane(tr("行级问题清单"),'issue',fs+(pairs.length?table([tr("候选"),tr("记录序号"),tr("问题类型"),tr("原始指令"),''],pairs.slice(issuePage*10,issuePage*10+10).map(([x,q])=>td(esc(x.key)+' · v'+x.version,'<span class="mono">#'+q.line+'</span>',esc(tr(kinds[q.kind])),'<div class="longtext">'+esc(x.rows[q.line-1].instruction||tr("（空）"))+'</div>',btn(tr("定位"),'row','','link',dataAttr(x.id)+' data-line="'+q.line+'"')))):empty(tr("此筛选下没有问题记录。")))+pager(issuePage,pages,'ipage'),btn(tr("导出问题 CSV"),'issuecsv','download'))+
+ return supplierFeedbackPane(ds)+pane(tr("行级问题清单"),'issue',fs+(pairs.length?table([tr("候选"),tr("记录序号"),tr("问题类型"),tr("原始指令"),''],pairs.slice(issuePage*10,issuePage*10+10).map(([x,q])=>td(esc(x.key)+' · v'+x.version,'<span class="mono">#'+q.line+'</span>',esc(tr(kinds[q.kind])),'<div class="longtext">'+esc(x.rows[q.line-1].instruction||tr("（空）"))+'</div>',btn(tr("定位"),'row','','link',dataAttr(x.id)+' data-line="'+q.line+'"')))):empty(tr("此筛选下没有问题记录。")))+pager(issuePage,pages,'ipage'),btn(tr("导出脱敏问题 CSV"),'issuecsv','download'))+
  pane(tr("整改与复检"),'audit',(!archive&&fix?fix:'')+(vt.map(x=>{const old=state.versions[x.parent],v=delta(old,analyze(old,run.task),x,rBy(x.id));return '<div class="lineentry"><h3>'+esc(x.name)+' · v'+old.version+' → v'+x.version+("</h3><p class=\"sub\">"+tr("已修复 "))+v.fixed+tr(" 项，新增 ")+v.added+tr(" 项。可用样本变化 ")+sign(v.unique)+tr("，重合记录变化 ")+sign(v.overlap)+(tr("。")+"</p><p class=\"sub\">"+tr("各意图变化："))+Object.entries(v.cover).map(([k,n])=>esc(intent(k))+' '+sign(n)).join(tr("，"))+'</p></div>';}).join('')||(!fix||archive?empty(tr("当前运行没有复检版本。")):''))+("<p class=\"note\">"+tr("复检沿用当前运行标准。也可以在「导入数据」中将交付文件作为候选的新版本。")+"</p>"));
 }
 const sign=n=>n>0?'+'+n:String(n);
@@ -278,7 +280,7 @@ async function readImport(f){const target=$('#mapping');pendingFile=null;importE
  try{if(f.size>12*1024*1024)throw Error(tr("文件超过 12 MB"));const rows=parseFile(await f.text(),f.name);if(!target.isConnected||$('#file')?.files[0]!==f)return;pendingFile=rows;
   const form=$('#import-form');if(!form.elements.name.value)form.elements.name.value=f.name.replace(/\.[^.]+$/,'').slice(0,60);
   const keys=[...new Set(rows.slice(0,100).flatMap(Object.keys))].slice(0,200),opts=[['',tr("自动匹配")],...keys.map(k=>[k,k])];
-  target.innerHTML=("<div class=\"callout\">"+tr("已读取 "))+fmt(rows.length)+(tr(" 条记录。自动识别常见指令、回答字段及 messages 对话。")+"</div><details style=\"margin-top:12px\"><summary>"+tr("自定义字段映射")+"</summary><div class=\"twocol\" style=\"margin-top:10px\">")+Object.entries({instruction:tr("指令"),context:tr("上下文"),response:tr("回答"),intent:tr("意图"),language:tr("语言"),complexity:tr("复杂度")}).map(([k,l])=>field(l,sel('map-'+k,opts,''))).join('')+'</div></details>';$('#form-error').textContent='';
+  target.innerHTML=("<div class=\"callout\">"+tr("已读取 "))+fmt(rows.length)+(tr(" 条记录。支持常见问答字段及 ChatML、ShareGPT、Alpaca。")+"</div><details style=\"margin-top:12px\"><summary>"+tr("自定义字段映射")+"</summary><div class=\"twocol\" style=\"margin-top:10px\">")+Object.entries({instruction:tr("指令"),context:tr("上下文"),response:tr("回答"),intent:tr("意图"),language:tr("语言"),complexity:tr("复杂度")}).map(([k,l])=>field(l,sel('map-'+k,opts,''))).join('')+'</div></details>';$('#form-error').textContent='';
  }catch(e){if(!target.isConnected||$('#file')?.files[0]!==f)return;importError=e.message;$('#form-error').textContent=e.message;}
 }
 async function experimentsDialog(){
@@ -390,6 +392,11 @@ document.addEventListener('click',async e=>{
  case 'inspect-quality':if(d){inspectQualityBatch(d.id);go('quality');}break;
  case 'open-procurement-demo':await openProcurementDemo();break;
  case 'add-goal':$('#goals').insertAdjacentHTML('beforeend',goalRow());break;case 'remove-goal':b.closest('.goal-row').remove();break;case 'experiments':await experimentsDialog();break;
+ case 'choose-strategy':{
+   const input=$('#solver-mode');
+   input.value=b.dataset.mode;updateSandbox(input);
+   document.querySelector('.strategy-card[aria-pressed="true"]')?.focus({preventScroll:true});break;
+ }
  case 'next-budget':{
    const input=$('#solver-budget');
    input.value=b.dataset.budget;updateSandbox(input);input.focus({preventScroll:true});break;
@@ -414,7 +421,7 @@ document.addEventListener('click',async e=>{
  case 'archive':archive=+b.dataset.n;compute();go('overview');break;case 'report':reportDialog();break;
  case 'md':download(runName(run)+tr("-决策报告.md"),mdReport());close();break;case 'json':download(runName(run)+tr("-证据.json"),JSON.stringify(getReport(),null,2),'application/json');close();break;
  case 'gapcsv':{const p=portfolio(mix,ds,rs,run.task);download(runName(run)+tr("-补采需求.csv"),csv([[tr("运行"),tr("组合"),tr("意图"),tr("覆盖目标"),tr("已覆盖"),tr("仍需补采")],...Object.entries(p.gaps).map(([k,n])=>[runName(run),p.steps.map(x=>x.key).join('+'),k,run.task.goals[k],p.counts[k]||0,n])]),'text/csv;charset=utf-8');break;}
- case 'issuecsv':download(runName(run)+tr("-问题清单.csv"),csv([[tr("候选"),tr("版本"),tr("记录序号"),tr("记录ID"),tr("问题"),tr("原因"),tr("指令")],...ds.filter(d=>!issueKey||d.key===issueKey).flatMap(d=>rBy(d.id).issues.filter(q=>!issueType||q.kind===issueType).map(q=>[d.key,d.version,q.line,q.id,tr(kinds[q.kind]),q.detail,d.rows[q.line-1].instruction]))]),'text/csv;charset=utf-8');break;
+ case 'issuecsv':download(runName(run)+tr("-问题清单.csv"),issueCSV(ds,rs,run.task,issueKey,issueType),'text/csv;charset=utf-8');break;
  case 'submit-ask':$('#ask').requestSubmit();break;case 'ask-example':answer(tr(examples[+b.dataset.i]),+b.dataset.i);break;
  }}catch(err){if($('#form-error'))$('#form-error').textContent=err.message;else toast(err.message);}
 });

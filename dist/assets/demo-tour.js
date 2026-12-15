@@ -4,7 +4,7 @@ import {language} from './locale.js';
 import {esc} from './ui.js';
 
 const t=(zh,en)=>language()==='en'?en:zh;
-const routeFor={pricing:'procurement',evidence:'qa',sandbox:'mix'};
+const routeFor={trends:'suppliers',pricing:'procurement',evidence:'qa',sandbox:'mix'};
 const requested=new URLSearchParams(globalThis.location?.search||'').get('tour');
 export const tour=Object.hasOwn(routeFor,requested)?requested:null;
 

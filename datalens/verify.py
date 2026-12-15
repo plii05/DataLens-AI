@@ -50,6 +50,8 @@ def prompt(row, fmt, length):
         a, b = row['messages' if chat else 'conversations']
         require((a[roles], b[roles]) == (('user', 'assistant') if chat else ('human', 'gpt')), '对话角色无效')
         user, answer = a[field], b[field]
+        if fmt == 'ShareGPT' and 'instruction_chars' in row:
+            require(row['instruction_chars'] == length, 'ShareGPT 指令边界与血缘不一致')
         require(len(user) == length or user[length:].startswith('\n\n'), '上下文边界无效')
     require(isinstance(user, str) and isinstance(answer, str) and answer.strip(), '训练记录缺少文本')
     key = SPACE.sub(' ', unicodedata.normalize('NFKC', user[:length]).lower()).strip(' ')
@@ -91,6 +93,26 @@ def check_receipt(receipt, selection, delivered, owned):
                 and math.isclose(sum(amounts), total, abs_tol=1e-9), '采购总价不一致')
 
 
+def check_quarantine(manifest, old):
+    filters = manifest['export_filters']
+    if 'benchmark_policy' not in filters and 'review' not in old and 'benchmark_review' not in filters:
+        return set()  # Legacy exports do not have a quarantine ledger.
+    require(filters.get('benchmark_policy') == 'exclude_exact_and_13gram', '评测隔离策略无效')
+    review = filters['benchmark_review']
+    require(review == old.get('review', []), '评测隔离清单不一致')
+    origins, counts = set(), Counter()
+    for r in review:
+        key = (r['dataset'], r['version'], r['line'])
+        require(type(r['line']) is int and r['line'] > 0 and key not in origins, '评测隔离行号无效或重复')
+        require(r['kind'] in ('benchmark', 'ngram') and type(r['benchmark']) is int
+                and 1 <= r['benchmark'] <= manifest['acceptance']['benchmark_count'], '评测引用无效')
+        origins.add(key)
+        counts[r['kind']] += 1
+    for kind in ('benchmark', 'ngram'):
+        require(counts[kind] == filters['excluded_rows'].get(kind, 0), '评测隔离数量与清单不一致')
+    return origins
+
+
 def check_records(archive):
     m = json.loads(archive.read('dataset_manifest.json'))
     old = json.loads(archive.read('manifest.json'))
@@ -101,6 +123,7 @@ def check_records(archive):
     versions = {b['id']: b['version'] for b in (m['purchase'] or {}).get('batches', [])}
     counts, scenes, delivered = Counter(), Counter(), Counter()
     groups, sources = {}, set()
+    quarantine = check_quarantine(m, old)
     owned = 0
     with archive.open('lineage.jsonl') as lineage:
         for split in ('train', 'val'):
@@ -114,6 +137,7 @@ def check_records(archive):
                     baseline = source.get('baseline', False)
                     origin = (baseline, batch, version, line)
                     require(type(line) is int and line > 0 and origin not in sources, where + ' 来源行号错误或重复')
+                    require((batch, version, line) not in quarantine, where + ' 包含已隔离评测记录')
                     sources.add(origin)
                     if baseline:
                         require(m['baseline'] == {'id': batch, 'version': version}, where + ' 历史库不一致')

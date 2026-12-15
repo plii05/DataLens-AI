@@ -84,6 +84,22 @@ class VerifyTests(unittest.TestCase):
         with self.assertRaisesRegex(VerificationError, '血缘行号'):
             verify(self.pack())
 
+    def test_quarantined_source_cannot_reappear_in_either_split(self):
+        first = json.loads(self.files['lineage.jsonl'].splitlines()[0])['source']
+        review = [dict(dataset=first['dataset'], version=first['version'], line=first['line'],
+                       kind='ngram', benchmark=1)]
+        old = json.loads(self.files['manifest.json'])
+        old['review'] = review
+        self.files['manifest.json'] = json.dumps(old).encode()
+        with self.assertRaisesRegex(VerificationError, '隔离清单'):
+            verify(self.pack())
+        current = json.loads(self.files['dataset_manifest.json'])
+        current['export_filters']['benchmark_review'] = review
+        current['export_filters']['excluded_rows']['ngram'] = 1
+        self.files['dataset_manifest.json'] = json.dumps(current).encode()
+        with self.assertRaisesRegex(VerificationError, '已隔离评测记录'):
+            verify(self.pack())
+
     def test_rehashed_split_leakage(self):
         for name in ['train.jsonl','val.jsonl']:
             rows=self.files[name].splitlines()

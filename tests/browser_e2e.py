@@ -100,6 +100,12 @@ def exercise(page, url, screenshots):
     expect(locate('#solver-budget')).to_have_value('90')
     expect(locate('.sandbox-metrics')).to_contain_text('78.6%')
     capture('simulator')
+    expect(locate('#strategies .strategy-card')).to_have_count(3)
+    expect(locate('[data-mode="full"]')).to_contain_text('超预算 64')
+    locate('[data-mode="quality"]').click()
+    expect(locate('#solver-mode')).to_have_value('quality')
+    expect(locate('.sandbox-metrics')).to_contain_text('65.8%')
+    locate('[data-mode="budget"]').click()
     for limit, score in [('134', '90.3%'), ('154', '100.0%')]:
         click('next-budget')
         expect(locate('#solver-budget')).to_have_value(limit)
@@ -134,13 +140,67 @@ def exercise(page, url, screenshots):
     expect(locate('.receipt-total')).to_contain_text('154 USD')
     click('save-mix')
     expect(locate('.receipt-total')).to_contain_text('167 USD')
+    page.goto(url + '?tour=trends#suppliers')
+    expect(locate('#trend-detail')).to_contain_text('33.3%')
+    expect(locate('#trend-detail tbody tr')).to_have_count(3)
+    expect(locate('#trend-detail')).to_contain_text('6.6667 USD')
+    page.goto(url + '#validation')
+    expect(locate('#view')).to_contain_text('87,599')
+    expect(locate('#audit-plans')).to_contain_text('1,404')
+    locate('[data-audit-limit="90"]').click()
+    expect(locate('#audit-plans')).to_contain_text('1,731')
+    metrics = json.loads(download('#view a[download]').read_text())
+    assert metrics['audit']['retained'] == 87450
+    page.goto(url + '#suppliers')
+    expect(locate('#trend-supplier option')).to_have_count(3)
+    locate('#trend-supplier').select_option(index=1)
+    expect(locate('#trend-detail')).to_contain_text('Batch-B')
+
+    # Import a third-party ShareGPT delivery. A partial benchmark must stay out of both splits.
+    page.goto(url + '#overview')
+    bench = json.loads((ROOT/'dist/data/procurement-demo.json').read_text())['task']['benchmarks'][0]
+
+    def deliver(name, prompts):
+        click('import')
+        rows = [dict(conversations=[{'from': 'human', 'value': q}, {'from': 'gpt', 'value': 'Example answer'}],
+                     intent='shipping', language='en') for q in prompts]
+        locate('#file').set_input_files(dict(name=name + '.jsonl', mimeType='application/x-ndjson',
+                                            buffer='\n'.join(map(json.dumps, rows)).encode()))
+        locate('#mapping .callout').wait_for()
+        locate('#import-form [name=name]').fill(name)
+        locate('#import-form [name=source]').fill('Local test')
+        locate('#import-form [name=license]').fill('test')
+        locate('#import-form [name=defaultLang]').select_option('en')
+        locate('#import-form [name=classify-mode]').select_option('off')
+        locate('#import-form [type=submit]').click()
+        locate('#import-form').wait_for(state='hidden')
+
+    deliver('FragmentExample', ['Check this ' + bench] + ['Delivery question ' + str(i) for i in range(6)])
+    page.goto(url + '#mix')
+    toggle = locate('[data-act="mix-toggle"]').filter(has_text='FragmentExample')
+    if 'on' not in toggle.get_attribute('class').split():
+        toggle.click()
+    expect(locate('[data-benchmark-review]')).to_contain_text('已隔离 1')
+    path = download('[data-download-training]')
+    verify(path)
+    with ZipFile(path) as archive:
+        filters = json.loads(archive.read('dataset_manifest.json'))['export_filters']
+        assert filters['benchmark_review'][0]['kind'] == 'ngram'
+        assert bench.encode() not in archive.read('train.jsonl') + archive.read('val.jsonl')
+    page.goto(url + '#overview')
+    deliver('SensitiveExample', ['Send to demo@example.org', bench])
+    page.goto(url + '#issues')
+    locate('#issue-type').select_option('')
+    csv = download('[data-act="issuecsv"]').read_text()
+    assert 'demo@example.org' not in csv and bench not in csv
+    assert '[EMAIL]' in csv and '[BENCHMARK]' in csv
     page.set_viewport_size(dict(width=390, height=844))
-    for suffix in ('', '#mix', '#procurement'):
+    for suffix in ('', '#mix', '#procurement', '#suppliers', '#validation', '?tour=trends#suppliers'):
         page.goto(url + suffix)
         locate('#view .panel').first.wait_for()
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), suffix
     assert not errors, errors
-    print('PASS · pricing, masked evidence, forecasts, budgets, saved quotes, 3 ZIP formats, sampling, reports and mobile width')
+    print('PASS · pricing, masked evidence, forecasts, budgets, saved quotes, 3 ZIP formats, sampling, reports, import, quarantine, redaction, strategy, trends, public audit and mobile width')
 
 
 def main():

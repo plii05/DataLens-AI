@@ -120,7 +120,7 @@ class Write(BaseModel):
     expected: int=Field(ge=0)
     workspace: Workspace
 
-app=FastAPI(title='DataLens AI',version='1.1.0')
+app=FastAPI(title='DataLens AI',version='1.2.0')
 def db():
     path=Path(os.environ.get('DATALENS_DB',str(Path.home()/'.datalens-ai'/'workspace.sqlite3')))
     path.parent.mkdir(parents=True,exist_ok=True)

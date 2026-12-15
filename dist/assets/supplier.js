@@ -1,6 +1,6 @@
-import {analyze, contentKey, norm} from './engine.js';
-import {scanRows, ruleVersion} from './deep-scan.js';
-import {language, evidenceLabel} from './locale.js';
+import {analyze, contentKey, kinds, norm} from './engine.js';
+import {benchmarkMatcher, scanRows, ruleVersion} from './deep-scan.js';
+import {language, evidenceLabel, tr} from './locale.js';
 import {maskText, sensitiveFields} from './pii.js';
 import {btn, csv, download, empty, esc, pane, runName, table, td} from './ui.js';
 import {zipTextFiles} from './training-zip.js';
@@ -24,6 +24,26 @@ export function supplierInput(d) {
     '<input name="supplier" maxlength="120" value="'+esc(supplierName(d))+'" placeholder="'+t('填写签约名称，后续批次沿用同一名称','Use the same supplier name across deliveries')+'"></label>';
 }
 
+// A row can match a benchmark even when the current issue filter is a different kind.
+export function issueCSV(datasets,results,task,issueKey='',issueType='') {
+  const match=benchmarkMatcher(task.benchmarks);
+  const byId=new Map(results.map(r=>[r.id,r]));
+  const rows=[[t('候选','Batch'),t('版本','Version'),t('记录序号','Row'),t('记录ID','Record ID'),
+    t('问题','Issue'),t('原因','Reason'),t('脱敏指令','Masked prompt')]];
+  for(const d of datasets){
+    if(issueKey && d.key!==issueKey)continue;
+    for(const q of byId.get(d.id).issues){
+      if(issueType && issueType!==q.kind)continue;
+      const prompt=d.rows[q.line-1].instruction;
+      const hidden=q.kind==='overlap'||match(prompt);
+      rows.push([d.key,d.version,q.line,q.id,tr(kinds[q.kind]),q.detail,
+        hidden?'[BENCHMARK]':prompt].map(v=>maskText(v)));
+    }
+  }
+  return csv(rows);
+}
+
+export const deliveryKey=d=>authoredFixture(d)?'fixture:'+d.name:'delivery:'+d.id;
 const profileCache = new WeakMap();
 export function supplierHistory(state, through=Infinity) {
   let cache=profileCache.get(state);
@@ -37,7 +57,7 @@ export function supplierHistory(state, through=Infinity) {
       const d=state.versions[id];
       if (!d || d.parent) continue;
       // Opening the built-in case again creates new snapshot IDs for the same fictional delivery.
-      const key=authoredFixture(d) ? 'fixture:'+d.name : 'delivery:'+d.id;
+      const key=deliveryKey(d);
       if (deliveries.has(key)) continue;
       deliveries.add(key);
       const supplier=supplierName(d);
@@ -74,6 +94,7 @@ export function supplierHistory(state, through=Infinity) {
 export function supplierHistoryPane(state, through) {
   const profiles=supplierHistory(state,through);
   return pane(t('供应商历史表现','Supplier track record'),'history',
+    '<a class="btn link" href="#suppliers">'+t('逐批查看整改与成本趋势','View rechecks and costs by delivery')+'</a>'+
     (profiles.length ? table([t('供应商','Supplier'),t('首次交付批次','First deliveries'),t('平均重复率','Mean duplicate rate'),
       t('评测题重合','Benchmark overlap'),t('一次通过率','First-pass rate')],
     profiles.map(p=>td(esc(p.supplier),p.deliveries,percent(p.meanDuplicateRate),

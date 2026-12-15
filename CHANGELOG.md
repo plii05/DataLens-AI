@@ -1,5 +1,13 @@
 # 更新记录 / Changelog
 
+## 1.2.0 · 2026-12-15
+
+- 常规问题 CSV 脱敏，训练和验证文件强制隔离精确与连续 13 词元匹配。离线校验器核对隔离清单与逐条来源。
+- 支持重新导入 ShareGPT 对话和保留 Alpaca 上下文。
+- 加入 [SQuAD 1.1 验证](docs/squad.md)、三种采购策略对比和[供应商逐批趋势](docs/solver.md)。真实数据质检与模拟采购分别展示。
+
+Issue CSVs redact sensitive data and evaluation matches. The training pipeline quarantines exact and 13-token matches and checks their provenance offline. ShareGPT and Alpaca imports preserve context. The workbench now includes a reproducible SQuAD audit, three purchase strategies and supplier delivery histories.
+
 ## 1.1.0 · 2026-12-15
 
 - 采购总览区分交付量、历史重合和整改后预计增量。报价比较按净新增成本判断，预算沙盘可试算下一次覆盖提升。

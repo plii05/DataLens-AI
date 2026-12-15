@@ -35,13 +35,31 @@ export function parseFile(text,name){
 export function mapRows(rows,map={},defaultLang='', preserveMissingIntent=false){
   return rows.map((r,i)=>{
     const val=(k,aliases)=>map[k]?string(r[map[k]]):aliases.map(a=>string(r[a])).find(Boolean)||'';
-    const messages=Array.isArray(r.messages)?r.messages:[];
+    const share=Array.isArray(r.conversations) && !Array.isArray(r.messages);
+    const messages=share?r.conversations.map(m=>({
+      role:({human:'user',gpt:'assistant'})[m?.from]||m?.from||m?.role, content:m?.value??m?.content
+    })):Array.isArray(r.messages)?r.messages:[];
     const last=messages.at(-1),paired=last?.role==='assistant'&&messages.at(-2)?.role==='user';
-    const prior=paired?messages.slice(0,-2).map(m=>m.role+': '+string(m.content)).join('\n'):'';
+    const prior=paired?messages.slice(0,-2).map(m=>string(m?.role)+': '+string(m?.content)).join('\n'):'';
+    const alpaca=Object.hasOwn(r,'instruction')&&Object.hasOwn(r,'output');
+    let prompt=paired?string(messages.at(-2).content):'', context='';
+    // Only separate a packed context at a known code-point boundary. Arbitrary
+    // blank lines in a third-party prompt are part of the original prompt.
+    if(share && Number.isSafeInteger(r.instruction_chars) && r.instruction_chars>0){
+      const chars=Array.from(prompt),tail=chars.slice(r.instruction_chars).join('');
+      if(tail.startsWith('\n\n')){
+        context=tail.slice(2);
+        prompt=chars.slice(0,r.instruction_chars).join('');
+      }
+    }
+    const instruction=val('instruction',alpaca||paired?['instruction','prompt','question']:['instruction','prompt','question','input']);
+    const originalContext=val('context',alpaca?['context','input','system']:['context','system']);
     const origin = syntheticFlag(r);
     const level = suppliedTier(val('complexity',['complexity','difficulty','复杂度','难度']));
-    return {...(level?{complexity:level}:{}),...(origin === null ? {} : {is_synthetic:origin}),id:String(r.id??''),instruction:val('instruction',['instruction','prompt','question','input'])||(!map.instruction&&paired?string(messages.at(-2).content):''),
-      context:val('context',['context','system'])||prior,response:val('response',['response','completion','answer','output'])||(!map.response&&paired?string(last.content):''),
+    return {...(level?{complexity:level}:{}),...(origin === null ? {} : {is_synthetic:origin}),id:String(r.id??''),
+      instruction:instruction||(!map.instruction?prompt:''),
+      context:originalContext||(!map.context?[prior,context].filter(Boolean).join('\n'):''),
+      response:val('response',['response','completion','answer','output'])||(!map.response&&paired?string(last.content):''),
       intent:val('intent',['intent','category','label']).toLowerCase()||(preserveMissingIntent?'':'other'),language:val('language',['language','lang']).toLowerCase()||defaultLang};
   });
 }

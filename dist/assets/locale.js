@@ -1,5 +1,8 @@
 // UI messages only. Imported text and evidence supplied by the user stay in their original language.
 const english = {
+  '供应商趋势':'Supplier trends','公开数据验证':'Public validation',
+  '按首次交付比较质量、复检与净新增成本。':'Compare quality, rechecks and unit costs in delivery order.',
+  '核对 SQuAD 真实样本的质检结果与模拟采购方案。':'Inspect measured SQuAD results and simulated purchase decisions.',
   '可议价偏差':'Negotiable deviation',
   '返回我的工作台':'Return to my workspace','演示工作区':'Demo workspace','仅用于本次演示':'For this demo session',
   '正在进行的数据采购任务':'Current data procurement task','本次评估的数据集':'Datasets under review','需要覆盖的场景':'Target scenarios',
@@ -154,7 +157,7 @@ const english = {
   "（空）": "(empty)",
   "定位": "Inspect",
   "此筛选下没有问题记录。": "No issues match these filters.",
-  "导出问题 CSV": "Export issues CSV",
+  "导出脱敏问题 CSV": "Export masked issues CSV",
   "整改与复检": "Corrections & rechecks",
   "已修复 ": "Resolved: ",
   " 项，新增 ": " . New issues: ",
@@ -299,7 +302,7 @@ const english = {
   "文件超过 12 MB": "File exceeds 12 MB",
   "自动匹配": "Auto-detect",
   "已读取 ": "Read ",
-  " 条记录。自动识别常见指令、回答字段及 messages 对话。": " records. Common prompt, response, and conversation fields were detected.",
+  " 条记录。支持常见问答字段及 ChatML、ShareGPT、Alpaca。": " records. Supports common question and answer fields, ChatML, ShareGPT and Alpaca.",
   "自定义字段映射": "Custom field mapping",
   "指令": "Prompt",
   "意图": "Intent",

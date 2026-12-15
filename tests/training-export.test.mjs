@@ -29,7 +29,7 @@ test('quality exclusions include baseline, and length diagnostics separate added
   const base=item('old');base.from.baseline=true;
   const bad=item('remove');bad.row.response='me@example.org';
   const pool=trainingPool([base,item('New'),item('unconfirmed','__review__'),item('benchmark'),bad],{benchmarks:['BENCHMARK'],language:'en'});
-  assert.deepEqual(pool.excluded,{missing:0,review:1,benchmark:1,pii:1,language:0});
+  assert.deepEqual(pool.excluded,{missing:0,review:1,benchmark:1,ngram:0,pii:1,language:0});
   assert.deepEqual(pool.lengths,{history:{n:1,sum:8},added:{n:1,sum:8}});
 });
 test('formats preserve user context, assistant response, and round-trip Chinese UTF-8 ZIP with valid checksums',async()=>{

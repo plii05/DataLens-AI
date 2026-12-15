@@ -5,7 +5,7 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 from .engine import ROOT
 def archive_bytes():
     out=BytesIO()
-    roots=['README.md','README.en.md','LICENSE','CHANGELOG.md','requirements.txt','requirements-dev.txt','requirements-models.txt','Dockerfile','docs','package.json','datalens','scripts','tests','dist']
+    roots=['README.md','README.en.md','LICENSE','CHANGELOG.md','requirements.txt','requirements-dev.txt','requirements-models.txt','requirements-validation.txt','Dockerfile','docs','package.json','datalens','scripts','tests','dist']
     allowed={'.py','.js','.mjs','.css','.svg','.html','.txt','.md','.json','.csv'}
     with ZipFile(out,'w') as archive:
         files=[]

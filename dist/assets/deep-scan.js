@@ -56,6 +56,25 @@ function* grams(tokens, size) {
   for (let i = 0; i <= tokens.length - size; i++) yield tokens.slice(i, i + size).join(' ');
 }
 
+// Compile the reference once for each scan, without the cost of a full MinHash pass.
+export function benchmarkMatcher(benchmarks=[]) {
+  const exact = new Map(), fragments = new Map();
+  benchmarks.forEach((prompt,index)=>{
+    const key=norm(prompt);
+    if (!key) return;
+    if (!exact.has(key)) exact.set(key,index);
+    for(const gram of grams(words(key),13)) if(!fragments.has(gram)) fragments.set(gram,index);
+  });
+  return instruction=>{
+    const key=norm(instruction);
+    if(exact.has(key))return {kind:'benchmark',index:exact.get(key),gram:null};
+    if(fragments.size)for(const gram of grams(words(key),13)) {
+      if(fragments.has(gram))return {kind:'ngram',index:fragments.get(gram),gram:maskText(gram)};
+    }
+    return null;
+  };
+}
+
 const combineText = row => textFields.map(k => norm(row[k])).join('\n');
 const kinds = ['missing','exact','fuzzy','benchmark','ngram','pii','toxicity','bias','garbled','long'];
 
@@ -65,12 +84,7 @@ export function scanRows(rows, benchmarks = [], options = {}) {
   const limit = options.maxTokens ?? 4096;
   if (!Number.isInteger(limit) || limit < 1) throw new RangeError('Invalid token limit');
   const exact = new Map(), buckets = new Map(), stored = new Map();
-  const benchmarkKeys = new Map(), benchmarkGrams = new Map();
-  benchmarks.forEach((prompt, index) => {
-    if (!norm(prompt)) return;
-    if (!benchmarkKeys.has(norm(prompt))) benchmarkKeys.set(norm(prompt), index);
-    for (const gram of grams(words(prompt), 13)) if (!benchmarkGrams.has(gram)) benchmarkGrams.set(gram, index);
-  });
+  const match=benchmarkMatcher(benchmarks);
   const totals = Object.fromEntries(kinds.map(k => [k, 0]));
   const vocab = new Set(), pairs = new Set(), lengths = [];
   const bins = ['≤32','33–128','129–512','513–2048','>2048'].map(label => ({label, count:0}));
@@ -130,18 +144,11 @@ export function scanRows(rows, benchmarks = [], options = {}) {
         }
       }
     }
-    const instruction = norm(row.instruction);
-    if (benchmarkKeys.has(instruction)) {
-      flags.push('benchmark');
-      detail.benchmarkIndex = benchmarkKeys.get(instruction);
-    } else {
-      for (const gram of grams(words(instruction), 13)) {
-        if (!benchmarkGrams.has(gram)) continue;
-        flags.push('ngram');
-        detail.benchmarkIndex = benchmarkGrams.get(gram);
-        detail.gram = maskText(gram);
-        break;
-      }
+    const hit=match(row.instruction);
+    if (hit) {
+      flags.push(hit.kind);
+      detail.benchmarkIndex=hit.index;
+      detail.gram=hit.gram;
     }
     if (pii.length) flags.push('pii');
     if (/\b(?:idiot|moron|imbecile)\b|蠢货|白痴/iu.test(text)) flags.push('toxicity');

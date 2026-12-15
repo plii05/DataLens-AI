@@ -1,4 +1,5 @@
 import {contentKey,norm} from './engine.js';
+import {benchmarkMatcher} from './deep-scan.js';
 import {classifyComplexity} from './complexity.js';
 import {language} from './locale.js';
 import {piiCategories} from './pii.js';
@@ -12,8 +13,8 @@ const byText = (a,b) => a<b ? -1 : a>b ? 1 : 0;
 const formats = ['ChatML','ShareGPT','Alpaca'];
 
 export function trainingPool(entries, task = {}, filterFlagged=true) {
-  const excluded = {missing:0,review:0,benchmark:0,pii:0,language:0}, records = [], counts = new Map();
-  const benchmarks = new Set((task.benchmarks || []).map(norm));
+  const excluded = {missing:0,review:0,benchmark:0,ngram:0,pii:0,language:0}, records = [], counts = new Map();
+  const match=benchmarkMatcher(task.benchmarks), review=[];
   const restrictedPrompts = new Set();
   const lengths = {history:{sum:0,n:0},added:{sum:0,n:0}};
   for (const entry of entries) {
@@ -21,13 +22,16 @@ export function trainingPool(entries, task = {}, filterFlagged=true) {
     // Evaluate groups before downsampling. Dropping a synthetic sibling must never
     // make its real counterpart eligible for validation.
     const prompt=norm(row.instruction), sensitive=piiCategories(row).length>0;
-    if (syntheticFlag(row)!==false || sensitive || scene==='__review__' || benchmarks.has(prompt))
+    const hit=match(prompt);
+    if (syntheticFlag(row)!==false || sensitive || scene==='__review__' || hit)
       restrictedPrompts.add(prompt);
     let reason;
-    if (!norm(row.instruction) || !norm(row.response)) reason='missing';
+    if (hit) {
+      reason=hit.kind;
+      review.push({dataset:from.dataset,version:from.version,line:from.line,kind:hit.kind,benchmark:hit.index+1});
+    } else if (!norm(row.instruction) || !norm(row.response)) reason='missing';
     else if (filterFlagged && scene==='__review__') reason='review';
     else if (task.language && task.language!=='any' && norm(row.language)!==norm(task.language)) reason='language';
-    else if (filterFlagged && benchmarks.has(norm(row.instruction))) reason='benchmark';
     else if (filterFlagged && sensitive) reason='pii';
     if (reason) { excluded[reason]++; continue; }
     records.push(entry);
@@ -36,7 +40,7 @@ export function trainingPool(entries, task = {}, filterFlagged=true) {
     section.sum += [...String(row.response)].length;
     section.n++;
   }
-  return {records, counts, excluded, lengths, restrictedPrompts};
+  return {records, counts, excluded, lengths, restrictedPrompts, review};
 }
 
 // FNV-1a orders records reproducibly. Full normalized strings, never hashes, define group identity.
@@ -102,7 +106,7 @@ export function formatTrainingRow(row, format) {
   if (format==='Alpaca') return {instruction,input:context,output:response};
   const user=context.trim() ? instruction+'\n\n'+context : instruction;
   if (format==='ChatML') return {messages:[{role:'user',content:user},{role:'assistant',content:response}]};
-  if (format==='ShareGPT') return {conversations:[{from:'human',value:user},{from:'gpt',value:response}]};
+  if (format==='ShareGPT') return {...(context.trim()?{instruction_chars:[...instruction].length}:{}),conversations:[{from:'human',value:user},{from:'gpt',value:response}]};
   throw RangeError('Unknown format');
 }
 
@@ -144,7 +148,7 @@ export function trainingFiles(split, options, audit={},task={}) {
       benchmark_count:task.benchmarks?.length??0,scene_targets:task.goals??{},scene_goal_weights:task.weights??{},
       minimum_complexity_by_scene:task.complexityMin??{}},
     export_filters:{require_instruction_and_response:true,filter_flagged_rows:options.filterFlagged??true,
-      excluded_rows:audit.excluded??{}},
+      benchmark_policy:'exclude_exact_and_13gram',benchmark_review:audit.review??[],excluded_rows:audit.excluded??{}},
     sampling:{method:'without_replacement',weights:split.effectiveWeights,selected_counts:Object.fromEntries(split.totals),
       realized_shares:Object.fromEntries([...split.totals].map(([k,n])=>[k,split.total?n/split.total:null]))},
     synthetic:{warning_percent:synthThreshold(),all:syntheticSummary([...split.train,...split.val]),
@@ -184,14 +188,19 @@ function deliveryPreview(split,task,purchase,pool) {
   ];
   const gap=Object.entries(delivery.remaining_gaps).filter(([,n])=>n).map(([k,n])=>intent(k)+' '+n);
   const reasons={missing:t('字段缺失','Missing fields'),language:t('语言不符','Language'),
-    review:t('场景待核实','Unverified scene'),benchmark:t('评测重合','Benchmark match'),pii:t('敏感信息','Sensitive data')};
+    review:t('场景待核实','Unverified scene'),benchmark:t('评测题完全重合','Exact benchmark'),ngram:t('连续 13 词重合','13-gram overlap'),pii:t('敏感信息','Sensitive data')};
   const excluded=Object.entries(pool.excluded).filter(([,n])=>n).map(([k,n])=>reasons[k]+' '+n);
+  const review=pool.review.length?'<details data-benchmark-review><summary>'+
+    t('评测重合待复核 · 已隔离 ','Benchmark review · quarantined ')+pool.review.length+'</summary><p class="sub">'+
+    t('请在深度质检中按版本和行号核查。整改后重新验收并导出。完整索引随包保留。','Review the source version and row in Quality lab, then recheck the revised batch. The manifest lists every hit.')+'</p>'+
+    table([t('版本 ID','Version ID'),t('行号','Row'),t('规则','Match'),t('评测序号','Reference')],
+      pool.review.slice(0,20).map(q=>td(esc(q.dataset)+' · v'+Number(q.version),String(q.line),reasons[q.kind],String(q.benchmark))))+'</details>':'';
   const sampling=pool.records.length-split.total;
   if(sampling)excluded.push(t('配比采样剔除 ','Sampling removed ')+sampling);
   const lost=purchase ? purchase.net_new-delivery.net_new : 0;
   return '<div class="delivery-counts">'+metrics.map(([label,n])=>'<div><small>'+label+'</small><b>'+n+'</b></div>').join('')+'</div>'+
     (excluded.length?'<p class="sub">'+esc(excluded.join(' · '))+'</p>':'')+
-    (lost>0?'<p class="note">'+t('有 ','Of the purchased rows, ')+lost+t(' 条净新增记录未进入导出包。结算仍按采购组合计算。',' net-new rows were omitted. Payment is unchanged.')+'</p>':'')+
+    review+(lost>0?'<p class="note">'+t('有 ','Of the purchased rows, ')+lost+t(' 条净新增记录未进入导出包。结算仍按采购组合计算。',' net-new rows were omitted. Payment is unchanged.')+'</p>':'')+
     '<p data-export-gaps>'+esc(gap.length?t('导出后仍缺 ','Remaining after export · ')+gap.join(' · '):t('导出包已覆盖全部场景目标。','All scene targets are covered in this export.'))+'</p>'+
     (options.validationPercent>0 && !split.val.length?'<p class="note">'+t('验证集为空。没有符合条件且不超过总量一半的独立问题组。','Validation is empty. No eligible independent prompt group fits within half the export.')+'</p>':'');
 }
@@ -245,7 +254,8 @@ function renderPanel(entries,run,mix,purchase) {
   return pane(t('训练配比与导出','Training mix and export'),'download','<div data-training-panel class="form">'+
     '<div class="twocol">'+formatField()+'<label class="field">'+t('验证集目标占比（%）','Target validation share (%)')+
     '<input type="number" min="0" max="50" step="1" data-training-validation value="'+options.validationPercent+'"></label></div>'+
-    '<label class="checks"><input type="checkbox" data-training-filter '+(options.filterFlagged?'checked':'')+'>'+t('导出时跳过场景待核实、与评测题完全相同或含敏感信息的记录','Exclude unverified scenes, exact benchmark matches and flagged sensitive data from export')+'</label>'+
+    '<label class="checks"><input type="checkbox" data-training-filter '+(options.filterFlagged?'checked':'')+'>'+t('同时跳过场景待核实或含敏感信息的记录','Also exclude unverified scenes and sensitive rows')+'</label>'+
+    '<p class="sub">'+t('评测题完全匹配或连续 13 词重合的指令始终隔离，不进入训练集和验证集。','Exact and 13-gram benchmark matches are always excluded from both splits.')+'</p>'+
     '<label class="field">'+t('切分与采样种子','Split and sampling seed')+
     '<input type="number" data-training-seed min="0" max="4294967295" step="1" value="'+options.seed+'"></label>'+
     '<h3>'+t('场景采样权重','Scene sampling weights')+'</h3><p class="sub">'+t('默认保留全部样本。权重 2:1 表示希望两种场景按 2:1 分布。系统按现有数量向下取整，不重复抽取；填 0 可排除该场景。同一问题的不同回复始终划入同一集合。','Default weights retain all rows. A 2:1 ratio requests twice as many samples from one scene. Available counts cap the sample, rounded down without replacement. Zero omits a scene. Replies to the same normalized question always stay together.')+
@@ -286,7 +296,7 @@ if (typeof document!=='undefined') {
     try {
       const {run,pool,selection,split,purchase}=current;
       const settings={...options,weights:split.effectiveWeights};
-      const files=trainingFiles(split,settings,{run:run.n,selection,purchase,excluded:pool.excluded,replyLengths:pool.lengths},run.task);
+      const files=trainingFiles(split,settings,{run:run.n,selection,purchase,review:pool.review,excluded:pool.excluded,replyLengths:pool.lengths},run.task);
       const payload=globalThis.crypto?.subtle ? await withChecksums(files) : files;
       download('DataLens-'+run.n+'-'+settings.format+'.zip',zipTextFiles(payload),'application/zip');
       if(!payload['checksums.sha256'])alert.textContent=t('当前环境无法生成校验值，请使用 HTTPS 或 localhost。','No checksum support here. Use HTTPS or localhost.');

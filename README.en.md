@@ -12,6 +12,16 @@ DataLens AI helps teams review supplier deliveries, compare the cost of each new
 
 These links use temporary data and leave the regular workspace untouched. The examples run without model credentials. Select English in the top bar to switch languages.
 
+## Public data audit and supplier history
+
+[Explore SQuAD results](https://plii05.github.io/DataLens-AI/#validation) · [Reproduce the audit](docs/squad.md) · [Compare three strategies](https://plii05.github.io/DataLens-AI/?tour=sandbox#mix) · [Review three deliveries](https://plii05.github.io/DataLens-AI/?tour=trends#suppliers)
+
+- **Real records.** We screened 87,599 SQuAD 1.1 training records against 10,570 development questions. We removed 110 exact duplicates and held out 8 matching questions and 31 sensitive-pattern hits, retaining 87,450 records. Pattern matches need manual review.
+- **Simulated purchasing.** With illustrative prices and inventory on a 10,000-row sample, a $60 budget buys 1,404 new examples for $50 under coverage first or 565 for $20 under quality first. Filling all targets costs $125. Quality measures first-delivery rule compliance. It cannot establish answer correctness.
+- **Supplier history.** Compare first deliveries and rechecks, duplicate rates, evaluation overlap, sensitive flags and saved cost per new row. The three-delivery demo is simulated. The regular workspace uses your saved history.
+
+The issue CSV masks recognized sensitive data and benchmark prompts. Training exports quarantine exact and 13-token benchmark matches in both splits. The manifest lists source rows for review. ShareGPT conversations can be reimported, and Alpaca input is preserved as context.
+
 ![Inventory overlap, screening flags and projected cost per new row](docs/images/overview-en.png)
 
 ## Walk the procurement decision

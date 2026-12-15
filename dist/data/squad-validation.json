@@ -1,0 +1,338 @@
+{
+  "dataset": "SQuAD 1.1",
+  "sha256": {
+    "train": "3527663986b8295af4f7fcdff1ba1ff3f72d07d61a20f487cb238a6ef92fd955",
+    "dev": "95aa6a52d5d6a735563366753ca50492a658031da74f301ac5238b03966972c9"
+  },
+  "ruleVersion": "quality-scan/1.1",
+  "audit": {
+    "rows": 87599,
+    "benchmark_rows": 10570,
+    "missing": 0,
+    "duplicates": 110,
+    "repeated_prompts": 288,
+    "benchmark": 8,
+    "ngram": 0,
+    "pii": 31,
+    "retained": 87450
+  },
+  "controls": {
+    "exact": 1,
+    "fragment": 1,
+    "kept": 1
+  },
+  "sample": {
+    "size": 10000,
+    "totals": {
+      "missing": 0,
+      "exact": 1,
+      "fuzzy": 2044,
+      "benchmark": 2,
+      "ngram": 0,
+      "pii": 6,
+      "toxicity": 0,
+      "bias": 0,
+      "garbled": 1,
+      "long": 0
+    },
+    "lsa": {
+      "distinct": 9995,
+      "nonzero": 9931,
+      "candidates": {
+        "0.9": 4697,
+        "0.95": 3321,
+        "0.98": 1964
+      }
+    }
+  },
+  "simulation": {
+    "inventory": 998,
+    "batches": [
+      {
+        "id": "A",
+        "intent": "who",
+        "raw": 949,
+        "retained": 946,
+        "owned": 107,
+        "quality": 0.9989462592202318,
+        "price": 30
+      },
+      {
+        "id": "B",
+        "intent": "when",
+        "raw": 625,
+        "retained": 623,
+        "owned": 58,
+        "quality": 1,
+        "price": 20
+      },
+      {
+        "id": "C",
+        "intent": "where",
+        "raw": 364,
+        "retained": 363,
+        "owned": 36,
+        "quality": 0.9972527472527473,
+        "price": 15
+      },
+      {
+        "id": "D",
+        "intent": "other",
+        "raw": 8062,
+        "retained": 8048,
+        "owned": 797,
+        "quality": 0.999131729099479,
+        "price": 60
+      }
+    ],
+    "goals": {
+      "who": 756,
+      "when": 498,
+      "where": 290,
+      "other": 6438
+    },
+    "weights": {
+      "who": 3,
+      "when": 2,
+      "where": 2,
+      "other": 3
+    },
+    "plans": [
+      {
+        "budget": 35,
+        "mode": "budget",
+        "ids": [
+          "B",
+          "C"
+        ],
+        "cost": 35,
+        "score": 0.4795991804612495,
+        "quality": 0.9989928793179914,
+        "netNew": 892,
+        "gaps": {
+          "who": 649,
+          "when": 0,
+          "where": 0,
+          "other": 5641
+        },
+        "initial": 0.12771993935890905
+      },
+      {
+        "budget": 35,
+        "mode": "quality",
+        "ids": [
+          "B"
+        ],
+        "cost": 20,
+        "score": 0.304426766668146,
+        "quality": 1,
+        "netNew": 565,
+        "gaps": {
+          "who": 649,
+          "when": 0,
+          "where": 254,
+          "other": 5641
+        },
+        "initial": 0.12771993935890905
+      },
+      {
+        "budget": 35,
+        "mode": "full",
+        "ids": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ],
+        "cost": 125,
+        "score": 1,
+        "quality": 0.9991006154016638,
+        "netNew": 8982,
+        "gaps": {
+          "who": 0,
+          "when": 0,
+          "where": 0,
+          "other": 0
+        },
+        "initial": 0.12771993935890905
+      },
+      {
+        "budget": 60,
+        "mode": "budget",
+        "ids": [
+          "A",
+          "B"
+        ],
+        "cost": 50,
+        "score": 0.5619664492078285,
+        "quality": 0.9993703073260503,
+        "netNew": 1404,
+        "gaps": {
+          "who": 0,
+          "when": 0,
+          "where": 254,
+          "other": 5641
+        },
+        "initial": 0.12771993935890905
+      },
+      {
+        "budget": 60,
+        "mode": "quality",
+        "ids": [
+          "B"
+        ],
+        "cost": 20,
+        "score": 0.304426766668146,
+        "quality": 1,
+        "netNew": 565,
+        "gaps": {
+          "who": 649,
+          "when": 0,
+          "where": 254,
+          "other": 5641
+        },
+        "initial": 0.12771993935890905
+      },
+      {
+        "budget": 60,
+        "mode": "full",
+        "ids": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ],
+        "cost": 125,
+        "score": 1,
+        "quality": 0.9991006154016638,
+        "netNew": 8982,
+        "gaps": {
+          "who": 0,
+          "when": 0,
+          "where": 0,
+          "other": 0
+        },
+        "initial": 0.12771993935890905
+      },
+      {
+        "budget": 90,
+        "mode": "budget",
+        "ids": [
+          "A",
+          "B",
+          "C"
+        ],
+        "cost": 65,
+        "score": 0.737138863000932,
+        "quality": 0.998970282979447,
+        "netNew": 1731,
+        "gaps": {
+          "who": 0,
+          "when": 0,
+          "where": 0,
+          "other": 5641
+        },
+        "initial": 0.12771993935890905
+      },
+      {
+        "budget": 90,
+        "mode": "quality",
+        "ids": [
+          "B"
+        ],
+        "cost": 20,
+        "score": 0.304426766668146,
+        "quality": 1,
+        "netNew": 565,
+        "gaps": {
+          "who": 649,
+          "when": 0,
+          "where": 254,
+          "other": 5641
+        },
+        "initial": 0.12771993935890905
+      },
+      {
+        "budget": 90,
+        "mode": "full",
+        "ids": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ],
+        "cost": 125,
+        "score": 1,
+        "quality": 0.9991006154016638,
+        "netNew": 8982,
+        "gaps": {
+          "who": 0,
+          "when": 0,
+          "where": 0,
+          "other": 0
+        },
+        "initial": 0.12771993935890905
+      },
+      {
+        "budget": 125,
+        "mode": "budget",
+        "ids": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ],
+        "cost": 125,
+        "score": 1,
+        "quality": 0.9991006154016638,
+        "netNew": 8982,
+        "gaps": {
+          "who": 0,
+          "when": 0,
+          "where": 0,
+          "other": 0
+        },
+        "initial": 0.12771993935890905
+      },
+      {
+        "budget": 125,
+        "mode": "quality",
+        "ids": [
+          "B"
+        ],
+        "cost": 20,
+        "score": 0.304426766668146,
+        "quality": 1,
+        "netNew": 565,
+        "gaps": {
+          "who": 649,
+          "when": 0,
+          "where": 254,
+          "other": 5641
+        },
+        "initial": 0.12771993935890905
+      },
+      {
+        "budget": 125,
+        "mode": "full",
+        "ids": [
+          "A",
+          "B",
+          "C",
+          "D"
+        ],
+        "cost": 125,
+        "score": 1,
+        "quality": 0.9991006154016638,
+        "netNew": 8982,
+        "gaps": {
+          "who": 0,
+          "when": 0,
+          "where": 0,
+          "other": 0
+        },
+        "initial": 0.12771993935890905
+      }
+    ]
+  }
+}

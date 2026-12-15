@@ -1,3 +1,4 @@
+import {deliveryEvaluator,originalVersion} from './delivery-metrics.js';
 import {forecastDelivery,receiptLines} from './purchase-audit.js';
 import {contentKey,norm} from './engine.js';
 import {language} from './locale.js';
@@ -20,7 +21,8 @@ export function isRectified(dataset,versions={}) {
 
 // Freeze inputs once per sandbox visit. For small cases enumerate each subset once;
 // adjusting only the budget then scans cached scenarios without rescanning any rows.
-function buildScenarios(datasets,results,task,prices,rectified,includeRectified) {
+function buildScenarios(datasets,results,task,prices,rectified,includeRectified,versions) {
+  const assess=deliveryEvaluator(task), rates=new Map();
   const goals=Object.keys(task.goals), category=new Map(goals.map((k,i)=>[k,i]));
   const caps=goals.map(k=>task.goals[k]), weights=goals.map(k=>task.weights[k]);
   const weightSum=weights.reduce((a,b)=>a+b,0);
@@ -37,6 +39,7 @@ function buildScenarios(datasets,results,task,prices,rectified,includeRectified)
     const standalone=settlementAmount(quote,result?.valid.length??0);
     if(result?.status!=='pass'||d.scope!=='full'||standalone==null) {excluded.push(d.id);continue;}
     if(!includeRectified&&rectified.has(d.id)) {excludedRevisions.push(d.id);continue;}
+    rates.set(d.id,assess(originalVersion(versions[d.id]??d,versions)).rate??0);
     candidates.push({id:d.id,quote,records:result.valid.map(i=>encode(d.rows[i])),standalone});
   }
   const seen=new Uint8Array(contentIds.size), counts=goals.map(()=>0);
@@ -58,13 +61,15 @@ function buildScenarios(datasets,results,task,prices,rectified,includeRectified)
     return {score,completion,gaps:Object.fromEntries(goals.map((k,i)=>[k,Math.max(0,caps[i]-counts[i])]))};
   }
   const historyCount=add(history).length;
-  const initial=measure(),empty={ids:[],steps:[],cost:0,...initial};
+  const initial=measure(),empty={ids:[],steps:[],cost:0,netNew:0,quality:null,...initial};
   function append(candidate,cost,changes) {
     const amount=settlementAmount(candidate.quote,changes.length);
     return {id:candidate.id,added:changes.length,cost:amount,total:cost+amount};
   }
   function choice(steps) {
-    return {ids:steps.map(s=>s.id),steps:[...steps],cost:steps.at(-1)?.total??0,...measure()};
+    const netNew=steps.reduce((sum,s)=>sum+s.added,0);
+    const quality=netNew?steps.reduce((sum,s)=>sum+s.added*rates.get(s.id),0)/netNew:null;
+    return {ids:steps.map(s=>s.id),steps:[...steps],netNew,quality,cost:steps.at(-1)?.total??0,...measure()};
   }
   const exact=candidates.length<=8, scenarios=[empty];
   if(exact) {
@@ -94,17 +99,25 @@ function buildScenarios(datasets,results,task,prices,rectified,includeRectified)
 }
 
 function pickScenario(plan,mode,budget) {
-  if (!['budget','full'].includes(mode) || (mode==='budget' && (!Number.isFinite(budget)||budget<0))) throw Error('Invalid procurement objective or budget');
+  if (!['budget','quality','full'].includes(mode) || (mode!=='full' && (!Number.isFinite(budget)||budget<0))) throw Error('Invalid procurement objective or budget');
   const epsilon=1e-12;
   const affordable=choice=>mode==='full'||choice.cost<=budget+epsilon*Math.max(1,budget);
   const quality=choice=>mode==='full'?choice.completion:choice.score;
+  const prefer=(choice,other)=>{
+    if(mode==='quality'){
+      if(!choice.netNew || choice.score<=plan.initial.score+epsilon)return false;
+      if(!other.netNew || choice.quality>other.quality+epsilon)return true;
+      if(choice.quality<other.quality-epsilon)return false;
+    }
+    const gain=quality(choice)-quality(other);
+    return gain>epsilon || (Math.abs(gain)<=epsilon && (choice.cost<other.cost-epsilon ||
+      (Math.abs(choice.cost-other.cost)<=epsilon && choice.ids.length<other.ids.length)));
+  };
   let best=plan.empty;
   if(plan.exact) {
     for(const choice of plan.scenarios) {
       if(!affordable(choice)) continue;
-      const gain=quality(choice)-quality(best);
-      if(gain>epsilon || (Math.abs(gain)<=epsilon && (choice.cost<best.cost-epsilon ||
-        (Math.abs(choice.cost-best.cost)<=epsilon && choice.ids.length<best.ids.length)))) best=choice;
+      if(prefer(choice,best)) best=choice;
     }
   } else {
     const picked=new Set();
@@ -114,6 +127,10 @@ function pickScenario(plan,mode,budget) {
         if(picked.has(c.id)) continue;
         picked.add(c.id);const choice=plan.simulate(picked);picked.delete(c.id);
         if(!affordable(choice)) continue;
+        if(mode==='quality'){
+          if(prefer(choice,winner||best))winner=choice;
+          continue;
+        }
         const gain=quality(choice)-quality(best),deltaCost=choice.cost-best.cost;
         if(gain<=epsilon) continue;
         const efficiency=deltaCost<=0?Infinity:gain/deltaCost;
@@ -139,7 +156,7 @@ function pickScenario(plan,mode,budget) {
 
 export function solvePurchase(datasets,results,task,prices,{mode='budget',budget=0,includeRectified=true,versions={}}={}) {
   const revisions=new Set(datasets.filter(d=>isRectified(d,versions)).map(d=>d.id));
-  return pickScenario(buildScenarios(datasets,results,task,prices,revisions,includeRectified),mode,budget);
+  return pickScenario(buildScenarios(datasets,results,task,prices,revisions,includeRectified,versions),mode,budget);
 }
 const cosine=(a,b)=>a.reduce((s,v,i)=>s+v*b[i],0);
 function sample(items,max) {
@@ -205,7 +222,7 @@ function currentPlan() {
     const previews=ds.map((d,i)=>simulateCleaning ? forecastDelivery(d,rs[i],run.task) : {dataset:d,result:rs[i]});
     const simulated=previews.filter(({dataset,result},i)=>dataset!==ds[i]&&result.status==='pass').map(x=>x.dataset.id);
     const plan=buildScenarios(previews.map(x=>x.dataset),previews.map(x=>x.result),run.task,quotes,
-      new Set([...revisions,...simulated]),includeRectified);
+      new Set([...revisions,...simulated]),includeRectified,sandbox.versions);
     plan.simulated=simulated;
     cachedPlans.set(cacheKey,plan);
   }
@@ -235,9 +252,37 @@ function coverageChart(targets,before,after) {
     t('虚线为已有覆盖，实线为采购后覆盖。','Dashed: owned. Solid: after purchase.')+'</p></div></div>'+
     '<details><summary>'+t('查看各场景覆盖率','View coverage by scenario')+'</summary>'+values+'</details>';
 }
+function strategyCards(){
+  const plan=currentPlan(),budget=numericValue(budgetValue);
+  if(budget==null)return '';
+  const keys=new Map(sandbox.ds.map(d=>[d.id,d.key]));
+  const currency=esc(sandbox.run.task.procurement?.currency||'');
+  const choices=[
+    ['budget',t('覆盖优先','Coverage first')],
+    ['quality',t('质量优先','Quality first')],
+    ['full',t('成本优先 · 补齐目标','Least cost to fill targets')]
+  ];
+  return '<div class="strategy-grid">'+choices.map(([mode,label])=>{
+    const s=mode===modeValue?last:pickScenario(plan,mode,budget);
+    const forecast=s.ids.some(id=>plan.simulated.includes(id));
+    const difference=mode==='full' && s.cost>budget+1e-9;
+    const issues=Object.entries(s.gaps).filter(([,v])=>v).map(([k,v])=>intent(k)+' '+v);
+    const status=[forecast?t('待复检','Forecast'):null,
+      difference?t('超预算 ','Over by ')+money(s.cost-budget):null,
+      mode==='full'&&!s.full?t('无法补齐','Infeasible'):null].filter(Boolean).join(' · ');
+    return '<button type="button" class="strategy-card" data-act="choose-strategy" data-mode="'+mode+'" aria-pressed="'+(mode===modeValue)+'">'+
+      '<strong>'+label+'<span>'+esc(s.ids.map(id=>keys.get(id)).join(' + ')||'—')+'</span></strong>'+
+      '<b>'+money(s.cost)+' '+currency+'</b><small>'+t('净新增 ','Net new ')+s.netNew+' · '+t('初交质量 ','Quality ')+(s.quality==null?'—':percent(s.quality))+'</small>'+
+      '<span class="strategy-track"><i style="width:'+percent(s.score)+'"></i></span>'+
+      '<small>'+t('加权覆盖 ','Coverage ')+percent(s.score)+'</small>'+
+      '<small>'+esc(issues.length?t('仍缺 ','Gaps ')+issues.join(' · '):t('全部达标','All targets met'))+'</small>'+
+      (status?'<small class="strategy-warning">'+esc(status)+'</small>':'')+'</button>';
+  }).join('')+'</div>';
+}
+
 function sandboxResult() {
   const plan=currentPlan(),budget=numericValue(budgetValue);
-  if(modeValue==='budget' && budget==null) {
+  if(modeValue!=='full' && budget==null) {
     last=null;
     return '<p class="sub">'+t('请输入非负预算。','Enter a nonnegative budget.')+'</p>';
   }
@@ -248,7 +293,9 @@ function sandboxResult() {
   const gaps=Object.entries(last.gaps).filter(([,v])=>v>0).map(([k,v])=>intent(k)+' '+v).join(' · ');
   const currency=run.task.procurement?.currency||'';
   const spend=cost=>esc(money(cost)+' '+currency);
-  const summary='<div class="sandbox-metrics"><div><small>'+t('预计支出','Estimated spend')+'</small><b>'+spend(last.cost)+'</b></div><div><small>'+
+  const limitWarning=modeValue==='full'&&budget!=null&&last.cost>budget+1e-9?
+    '<p class="callout">'+t('补齐方案超出当前预算 ','Plan exceeds the current budget by ')+spend(last.cost-budget)+'</p>':'';
+  const summary=limitWarning+'<div class="sandbox-metrics"><div><small>'+t('预计支出','Estimated spend')+'</small><b>'+spend(last.cost)+'</b></div><div><small>'+
     t('加权场景覆盖','Weighted coverage')+'</small><b>'+percent(last.score)+'</b><small>'+t('已有','Owned')+' '+percent(last.initial.score)+'</small></div></div>'+
     '<p><strong>'+esc(names(last.ids)||t('无需新增采购','No purchase selected'))+'</strong></p><p>'+esc(gaps?t('剩余缺口','Remaining gaps')+' · '+gaps:t('全部目标已覆盖','All targets covered'))+'</p>';
   const steps=last.steps.length?table([t('批次','Batch'),t('净新增','Net new'),t('本批结算额','Batch cost'),t('每条新增成本','Cost / net new')],
@@ -264,7 +311,7 @@ function sandboxResult() {
     t('试算 ','Preview ')+spend(next.cost)+'</button></div>':'';
   return forecastNote+summary+nextStep+coverageChart(run.task.goals,last.initial.gaps,last.gaps)+steps+
     '<p class="note">'+esc(last.exact?t('已穷举全部可选批次组合。','All eligible batch subsets evaluated.'):
-      t('批次较多，按每单位新增成本带来的覆盖增益近似求解。','Approximation using marginal coverage gain per added cost.'))+'</p>'+
+      t('批次超过 8 个，使用贪心近似。','Greedy approximation for more than eight batches.'))+'</p>'+
     exclusion.map(s=>'<p class="note">'+esc(s)+'</p>').join('')+
     (pending.length?'':sandbox.guide?'<button type="button" class="primary" data-act="tour-export">'+t('使用此方案，预览 ChatML 导出','Use this plan and preview ChatML export')+'</button>':!archived?'<button type="button" data-act="use-solver">'+t('使用这组批次','Use this mix')+'</button>':'');
 }
@@ -279,23 +326,26 @@ export function solverPane(ds,rs,run,mix,versions,archived,guide=false) {
     currentRun=run;
   }
   const revisions=new Set(ds.filter(d=>isRectified(d,versions)).map(d=>d.id));
-  sandbox={ds,rs,run,archived,quotes,revisions,guide};
+  sandbox={ds,rs,run,archived,quotes,revisions,guide,versions};
   const plan=currentPlan();
   if(budgetValue==='') budgetValue=String(Math.max(0,...plan.candidates.map(c=>c.standalone)));
   if(typeof document!=='undefined') loadSpace();
   const moneyLabel=run.task.procurement?.currency?' ('+esc(run.task.procurement.currency)+')':'';
-  const disabled=modeValue==='full'?'disabled':'';
   const controls='<div class="sandbox-controls"><label class="field">'+t('采购目标','Purchase objective')+
-    '<select id="solver-mode"><option value="budget" '+(modeValue==='budget'?'selected':'')+'>'+t('预算内尽量覆盖更多场景','Maximize weighted coverage within budget')+'</option><option value="full" '+(modeValue==='full'?'selected':'')+'>'+t('以最低成本补齐全部目标','Minimize spend to fulfill all targets')+'</option></select></label>'+
-    '<label class="field">'+t('预算上限','Budget limit')+moneyLabel+'<input id="solver-budget" type="number" min="0" step="any" value="'+esc(budgetValue)+'" '+disabled+'></label>'+
-    '<input id="solver-slider" type="range" aria-label="'+t('调整预算上限','Adjust budget limit')+'" min="0" max="'+Math.max(1,Math.ceil(plan.maxBudget),Number(budgetValue)||0)+'" step="any" value="'+esc(budgetValue)+'" '+disabled+'>'+
+    '<select id="solver-mode"><option value="budget" '+(modeValue==='budget'?'selected':'')+'>'+t('预算内尽量覆盖更多场景','Maximize weighted coverage within budget')+'</option><option value="quality" '+(modeValue==='quality'?'selected':'')+'>'+t('预算内优先选择初交质量高的批次','Prioritize first-delivery quality within budget')+'</option><option value="full" '+(modeValue==='full'?'selected':'')+'>'+t('以最低成本补齐全部目标','Minimize spend to fulfill all targets')+'</option></select></label>'+
+    '<label class="field">'+t('预算上限','Budget limit')+moneyLabel+'<input id="solver-budget" type="number" min="0" step="any" value="'+esc(budgetValue)+'"></label>'+
+    '<input id="solver-slider" type="range" aria-label="'+t('调整预算上限','Adjust budget limit')+'" min="0" max="'+Math.max(1,Math.ceil(plan.maxBudget),Number(budgetValue)||0)+'" step="any" value="'+esc(budgetValue)+'">'+
     '<label class="checks"><input type="checkbox" id="solver-rectified" '+(includeRectified?'checked':'')+'>'+t('允许纳入整改后通过验收的批次','Include rectified batches that passed review')+'</label>'+
     '<label class="checks"><input type="checkbox" id="solver-preclean" '+(simulateCleaning?'checked':'')+'>'+t('按系统预清洗结果测算','Simulate pre-cleaning')+'</label>'+
     '<p class="note">'+t('报价沿用「采购对比」中的结算方式。已有数据和先前批次中的重复样本不计入净新增。','Uses the settlement terms in Procurement. Net new excludes records already owned or assigned to an earlier batch.')+'</p></div>';
   return pane(t('采购组合推演','Purchase simulator'),'compare','<div class="sandbox-layout">'+controls+
     '<div id="solver-result" class="sandbox-result" aria-live="polite">'+sandboxResult()+'</div></div><p class="note">'+t(
-      '每种组合先扣除库存和批次间的重复样本，再按净新增条数重算阶梯价。可选批次不超过 8 个时缓存全部组合供滑块筛选。更多批次时，每轮优先选择单位新增成本带来覆盖提升最大的方案。',
-      'Each mix is deduplicated and repriced at its net-new tier rates. Up to 8 eligible batches use cached exhaustive search. Larger cases use a greedy estimate based on marginal coverage gained per additional cost.')+'</p>')+
+      '每种组合先扣除库存和批次间的重复样本，再按净新增条数重算阶梯价。可选批次不超过 8 个时缓存全部组合供滑块筛选。更多批次用贪心近似，质量优先逐轮比较初交质量，另两种策略按单位新增成本带来的覆盖提升选择。',
+      'Each mix is deduplicated and repriced at its net-new tier rates. Up to 8 eligible batches use cached exhaustive search. Larger cases use a greedy estimate based on initial quality or marginal coverage per additional cost.')+'</p>')+
+    pane(t('采购策略对比','Compare strategies'),'chart','<div id="strategies">'+strategyCards()+'</div>'+
+      '<p class="note">'+t('点击卡片切换试算，应用后才会改变采购组合。成本优先单独估算补齐全部目标的费用，可能超预算。质量优先在提高覆盖的方案中，按净新增量加权比较各批初交合格行占比，同分时优先覆盖更多场景。',
+      'Select a card to preview it, then apply the mix separately. Filling all targets may cost more than the budget. Quality first maximizes the net-new weighted clean share of first deliveries among plans that improve coverage. Coverage breaks ties.')+'</p>'+
+      '<details><summary>'+t('初交质量怎么算','How quality is measured')+'</summary><p>'+t('按当前标准回看每批初版。字段完整、语言符合、批内唯一，且无评测重合、敏感信息和待核实标签的行数除以交付行数。已有库存只影响结算与净新增。此指标不判断回答事实是否正确。','Use the first version under current rules. Count complete, language-matched, unique rows without benchmark hits, sensitive fields or pending labels, divided by delivered rows. Inventory affects billing and novelty. This measure does not assess factual accuracy.')+'</p></details>')+
     pane(t('问法覆盖扩展度','Semantic coverage expansion'),'chart','<div id="mix-expansion">'+semanticTable(ds,rs,run.task,mix)+'</div><p class="note">'+
     t('将独立指令与历史库和先前所选批次做向量比较。最高余弦相似度低于 0.82 计为新问法。使用客服语料 LSA，按行序等距抽查最多 256 条指令、512 条参照。零向量和空参照不计入分母。',
       'Compare unique prompts against owned history and earlier selections. Maximum cosine below 0.82 counts as expansion. Support-corpus LSA uses systematic samples of up to 256 prompts and 512 references. Empty references and zero vectors are excluded.')+'</p>');
@@ -314,10 +364,10 @@ export function updateSandbox(input) {
   } else if(input.id==='solver-budget') budgetValue=input.value;
   else return;
   const plan=currentPlan();
-  slider.disabled=number.disabled=modeValue==='full';
   slider.max=String(Math.max(1,Math.ceil(plan.maxBudget),Number(budgetValue)||0));
   slider.value=budgetValue||'0';
   parent.querySelector('#solver-result').innerHTML=sandboxResult();
+  document.getElementById('strategies').innerHTML=strategyCards();
 }
 export const proposedMix=()=>last?.ids?.slice()??null;
 
